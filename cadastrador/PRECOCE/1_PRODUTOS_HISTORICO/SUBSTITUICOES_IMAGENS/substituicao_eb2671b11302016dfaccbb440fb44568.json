@@ -1,0 +1,21 @@
+{
+  "product_id": "552c9360-56a9-4229-ba60-c56950f60d21",
+  "codigo": "M2CJ 6598",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_ffb0399fa894572e_1.jpg",
+      "sha256": "0f1f39aeb040c513da4cb14cb55f2edaa6e8570c9b6d4e844cff5f529bc1d648"
+    }
+  ],
+  "new_images": [
+    "substituicao_eb2671b11302016dfaccbb440fb44568_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_53461997c6034ff9432129a13a8feb70_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_eb2671b11302016dfaccbb440fb44568_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:32.178902+00:00"
+}

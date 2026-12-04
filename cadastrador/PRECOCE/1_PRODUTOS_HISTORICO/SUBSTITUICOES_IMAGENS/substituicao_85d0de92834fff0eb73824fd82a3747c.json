@@ -1,0 +1,21 @@
+{
+  "product_id": "66eccc1f-aefb-4cc0-805d-12102874a555",
+  "codigo": "MVT 6554",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_56df66f458347932_1.jpg",
+      "sha256": "cd34127b3c1974708b61c304ecaa69269a7a9ee4ab0499fa43fb1855aa7d0a7e"
+    }
+  ],
+  "new_images": [
+    "substituicao_85d0de92834fff0eb73824fd82a3747c_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_037d5c96c3497914751a3ea915594d03_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_85d0de92834fff0eb73824fd82a3747c_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:30.433795+00:00"
+}

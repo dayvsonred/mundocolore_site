@@ -1,0 +1,21 @@
+{
+  "product_id": "213748db-1a20-4b46-8388-f77e0f1e2a44",
+  "codigo": "M2CJ 6588",
+  "images": [
+    {
+      "file": "213748db-1a20-4b46-8388-f77e0f1e2a44_1.jpg",
+      "sha256": "4b1cf0d9100679167ac602c7b1294501e046aaf9aee09c66e793771f09b46e89"
+    }
+  ],
+  "new_images": [
+    "substituicao_e07ee40cd2153f6518f5736c43c5fd0b_1.jpg"
+  ],
+  "previous_images": [
+    "213748db-1a20-4b46-8388-f77e0f1e2a44_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_e07ee40cd2153f6518f5736c43c5fd0b_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:46:21.643857+00:00"
+}

@@ -27,6 +27,10 @@ body {
   color: var(--text-dark);
 }
 
+body.mobile-menu-active {
+  overflow: hidden;
+}
+
 .full-width {
   width: 100%;
 }

@@ -87,10 +87,6 @@ export class OrdersComponent implements OnInit {
     return this.expandedOrderId === order.id;
   }
 
-  reorder(order: OrderView): void {
-    console.log('Reorder products from:', order.raw);
-  }
-
   payOrder(order: OrderView): void {
     const checkoutUrl = order.raw.payment?.checkout_url;
     if (checkoutUrl) {

@@ -1,0 +1,21 @@
+{
+  "product_id": "ce7d7b21-ffc6-4377-881b-19a8540587a1",
+  "codigo": "MCO 6663",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_763f26a0e03ba3bc_1.jpg",
+      "sha256": "8d139af5370478ade5371db58f0635a36a0aaa651cfd7141c814c306caa5dc67"
+    }
+  ],
+  "new_images": [
+    "substituicao_c4f9cf605618ea266eb1fb8180c0ca65_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_f5100ccdd5984a60a11a55155cc9b3c4_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c4f9cf605618ea266eb1fb8180c0ca65_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:03.381705+00:00"
+}

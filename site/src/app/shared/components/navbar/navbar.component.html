@@ -8,18 +8,55 @@
       </span>
     </button>
 
-    <button type="button" class="menu-toggle" (click)="toggleMobileMenu()" aria-label="Abrir menu">
-      <mat-icon>menu</mat-icon>
+    <button
+      type="button"
+      class="menu-toggle"
+      (click)="toggleMobileMenu()"
+      [attr.aria-expanded]="mobileMenuOpen"
+      aria-controls="main-navigation"
+      [attr.aria-label]="mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'">
+      <mat-icon>{{ mobileMenuOpen ? 'close' : 'menu' }}</mat-icon>
     </button>
 
-    <nav class="nav-links" [class.open]="mobileMenuOpen">
+    <button
+      type="button"
+      class="menu-backdrop"
+      [class.open]="mobileMenuOpen"
+      (click)="closeMobileMenu()"
+      aria-label="Fechar menu"
+      tabindex="-1">
+    </button>
+
+    <nav id="main-navigation" class="nav-links" [class.open]="mobileMenuOpen">
+      <div class="drawer-header">
+        <div>
+          <span>Explore a loja</span>
+          <strong>Menu</strong>
+        </div>
+        <button type="button" class="drawer-close" (click)="closeMobileMenu()" aria-label="Fechar menu">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
       <button type="button" *ngFor="let item of menuItems" (click)="navigateToMenuItem(item.route)">
-        {{ item.label }}
+        <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+        <span>{{ item.label }}</span>
+        <mat-icon class="nav-arrow">chevron_right</mat-icon>
       </button>
-      <button type="button" (click)="navigateToMyAccount()">Minha conta</button>
-      <button type="button" class="shop-now" (click)="navigateToCatalog()">Comprar agora</button>
+      <button type="button" (click)="navigateToMyAccount()">
+        <mat-icon class="nav-icon">person_outline</mat-icon>
+        <span>Minha conta</span>
+        <mat-icon class="nav-arrow">chevron_right</mat-icon>
+      </button>
+      <button type="button" class="shop-now" (click)="navigateToCatalog()">
+        <mat-icon class="nav-icon">shopping_bag</mat-icon>
+        <span>Comprar agora</span>
+        <mat-icon class="nav-arrow">arrow_forward</mat-icon>
+      </button>
       <button type="button" class="cart-icon" (click)="navigateToCart()" matTooltip="Carrinho de compras">
         <mat-icon [matBadge]="cartItemCount" matBadgeColor="accent">shopping_cart</mat-icon>
+        <span class="cart-label">Carrinho</span>
+        <mat-icon class="nav-arrow">chevron_right</mat-icon>
       </button>
     </nav>
   </div>

@@ -1,0 +1,21 @@
+{
+  "product_id": "a4791057-db66-42bd-9516-f70653d58c2b",
+  "codigo": "M2CJ 6611",
+  "images": [
+    {
+      "file": "a4791057-db66-42bd-9516-f70653d58c2b_1.jpg",
+      "sha256": "c6ff3fda3025534828dfaf6de66446a2c361df872dd9d54d336a6c6f9f39f549"
+    }
+  ],
+  "new_images": [
+    "substituicao_680ed893afbb5c29d546f1499ee71970_1.jpg"
+  ],
+  "previous_images": [
+    "a4791057-db66-42bd-9516-f70653d58c2b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_680ed893afbb5c29d546f1499ee71970_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:48:28.309205+00:00"
+}

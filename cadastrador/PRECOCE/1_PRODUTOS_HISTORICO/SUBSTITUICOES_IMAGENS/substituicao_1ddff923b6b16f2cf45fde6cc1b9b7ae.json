@@ -1,0 +1,21 @@
+{
+  "product_id": "ed8b1f1b-fd54-4b6b-8c23-c89a0c09479a",
+  "codigo": "MCO 6659",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_7a39c71bf4da67b0_1.jpg",
+      "sha256": "8a09d1f9dc46f9512d205afd285bee992fb5c78dcb9cf0dc66f4b4a6d7e978b6"
+    }
+  ],
+  "new_images": [
+    "substituicao_1ddff923b6b16f2cf45fde6cc1b9b7ae_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_add1865404d8b3c9cfb8092383b15c7b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1ddff923b6b16f2cf45fde6cc1b9b7ae_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:03.544265+00:00"
+}

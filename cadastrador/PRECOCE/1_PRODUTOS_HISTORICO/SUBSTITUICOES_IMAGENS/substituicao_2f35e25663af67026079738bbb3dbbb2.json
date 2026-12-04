@@ -1,0 +1,21 @@
+{
+  "product_id": "976083ee-409c-47e7-9c76-57cf735639a1",
+  "codigo": "LVT 6636",
+  "images": [
+    {
+      "file": "976083ee-409c-47e7-9c76-57cf735639a1_1.jpg",
+      "sha256": "4c7570deb7e80db3b966d27febabe718c539cdde6542e713e0fd3ccb90375e4c"
+    }
+  ],
+  "new_images": [
+    "substituicao_2f35e25663af67026079738bbb3dbbb2_1.jpg"
+  ],
+  "previous_images": [
+    "976083ee-409c-47e7-9c76-57cf735639a1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_2f35e25663af67026079738bbb3dbbb2_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:44:51.222340+00:00"
+}

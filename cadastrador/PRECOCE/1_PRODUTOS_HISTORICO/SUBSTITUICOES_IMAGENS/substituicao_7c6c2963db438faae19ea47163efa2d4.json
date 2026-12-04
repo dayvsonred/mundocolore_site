@@ -1,0 +1,21 @@
+{
+  "product_id": "55d53477-34e9-41cb-9005-22df014cdb46",
+  "codigo": "MVT 6538",
+  "images": [
+    {
+      "file": "55d53477-34e9-41cb-9005-22df014cdb46_1.jpg",
+      "sha256": "3534ea8f2ad4ae04c309ca88b92575b5dc7847f8d679a0f23501826d1f2686c4"
+    }
+  ],
+  "new_images": [
+    "substituicao_7c6c2963db438faae19ea47163efa2d4_1.jpg"
+  ],
+  "previous_images": [
+    "55d53477-34e9-41cb-9005-22df014cdb46_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_7c6c2963db438faae19ea47163efa2d4_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:50:04.204868+00:00"
+}

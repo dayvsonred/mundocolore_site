@@ -1,0 +1,21 @@
+{
+  "product_id": "a1538b6d-70af-4acf-95d5-a096e910ce46",
+  "codigo": "M2VT 6597",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_662db64fedc81cd8_1.jpg",
+      "sha256": "5c029885570165f99a29a6b6ec9e9829b9e8cf13639b613f86bc7cafdeea202b"
+    }
+  ],
+  "new_images": [
+    "substituicao_0f7b8855dc18ff704eff013d0c295a00_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_ef893c97d8bd2013a2ee0b5adc8bf6c6_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_0f7b8855dc18ff704eff013d0c295a00_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:04.235873+00:00"
+}

@@ -1,5 +1,7 @@
 .dashboard-page {
+  width: 100%;
   max-width: 1200px;
+  margin: 0 auto;
 
   .page-header {
     margin-bottom: 32px;
@@ -173,6 +175,95 @@
 
       .address-actions {
         margin-top: 24px;
+      }
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .dashboard-page .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-page {
+    .page-header {
+      margin-bottom: 18px;
+      padding: 4px 4px 0;
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: clamp(1.55rem, 8vw, 2rem);
+        line-height: 1.15;
+      }
+
+      p {
+        font-size: 0.95rem;
+        line-height: 1.45;
+      }
+    }
+
+    .dashboard-grid {
+      gap: 14px;
+
+      .dashboard-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+        box-shadow: 0 5px 18px rgba(90, 74, 66, 0.08);
+
+        .card-header {
+          margin-bottom: 16px;
+
+          h2 {
+            font-size: 1.12rem;
+          }
+        }
+
+        .recent-orders .order-item {
+          align-items: stretch;
+          flex-direction: column;
+          gap: 12px;
+
+          button {
+            width: 100%;
+          }
+        }
+
+        .reorder-section button,
+        .account-actions button,
+        .address-actions button {
+          width: 100%;
+          min-height: 44px;
+        }
+
+        .account-info .info-item {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 3px;
+          margin-bottom: 14px;
+
+          .label {
+            min-width: 0;
+            font-size: 0.8rem;
+          }
+
+          .value,
+          .email-status {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+          }
+        }
+
+        .account-actions {
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .address-info .address-item p {
+          line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
       }
     }
   }

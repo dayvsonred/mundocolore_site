@@ -1,0 +1,21 @@
+{
+  "product_id": "ea90aa76-2e1b-4d83-a4eb-783ec7ac3d33",
+  "codigo": "MCO 6661",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_84d3a1baeb2c2806_1.jpg",
+      "sha256": "17caea0db6def4f1fb52b119e5af00a47baea2996d64dbeb96ece5f3420ae705"
+    }
+  ],
+  "new_images": [
+    "substituicao_9c36e3906c24393124c25059a5a372ca_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_f4d3f3ede5dfdc05b8a9d6727cdb7195_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_9c36e3906c24393124c25059a5a372ca_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:57.900788+00:00"
+}

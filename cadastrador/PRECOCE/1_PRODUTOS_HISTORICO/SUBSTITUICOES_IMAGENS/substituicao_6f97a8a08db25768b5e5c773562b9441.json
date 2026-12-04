@@ -1,0 +1,21 @@
+{
+  "product_id": "d13bd6bb-20a6-4c07-bcfe-3f67e5fd0e54",
+  "codigo": "MVT 6557",
+  "images": [
+    {
+      "file": "d13bd6bb-20a6-4c07-bcfe-3f67e5fd0e54_1.jpg",
+      "sha256": "015c7119e70ab7e049f5a22d801279d7e095ecb37552304302da2200246be91e"
+    }
+  ],
+  "new_images": [
+    "substituicao_6f97a8a08db25768b5e5c773562b9441_1.jpg"
+  ],
+  "previous_images": [
+    "d13bd6bb-20a6-4c07-bcfe-3f67e5fd0e54_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6f97a8a08db25768b5e5c773562b9441_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:44:25.899987+00:00"
+}

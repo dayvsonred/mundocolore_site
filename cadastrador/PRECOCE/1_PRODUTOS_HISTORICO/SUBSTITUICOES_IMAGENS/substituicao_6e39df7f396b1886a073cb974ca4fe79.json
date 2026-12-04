@@ -1,0 +1,21 @@
+{
+  "product_id": "8d5541b2-2209-424b-8f1f-5dd808c36260",
+  "codigo": "MCJ 6529",
+  "images": [
+    {
+      "file": "8d5541b2-2209-424b-8f1f-5dd808c36260_1.jpg",
+      "sha256": "430cecd0e1a28f9f946fdddc02467de7969194987537487bfb058ddec1d6d287"
+    }
+  ],
+  "new_images": [
+    "substituicao_6e39df7f396b1886a073cb974ca4fe79_1.jpg"
+  ],
+  "previous_images": [
+    "8d5541b2-2209-424b-8f1f-5dd808c36260_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6e39df7f396b1886a073cb974ca4fe79_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:45:53.521702+00:00"
+}

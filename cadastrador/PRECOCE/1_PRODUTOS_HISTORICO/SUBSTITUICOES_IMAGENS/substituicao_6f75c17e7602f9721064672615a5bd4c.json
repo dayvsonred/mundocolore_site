@@ -1,0 +1,21 @@
+{
+  "product_id": "66edc9b9-4e16-41f6-bdfc-9e40b3bde035",
+  "codigo": "BCO 6649",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_9d297ac9ab091cc4_1.jpg",
+      "sha256": "d84b84a7cce4737a440d16dce9b6e687d249774b336a676325316f17d67a6ab2"
+    }
+  ],
+  "new_images": [
+    "substituicao_6f75c17e7602f9721064672615a5bd4c_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_d83fca418df37cd24edad1e1daccf501_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6f75c17e7602f9721064672615a5bd4c_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:20.918950+00:00"
+}

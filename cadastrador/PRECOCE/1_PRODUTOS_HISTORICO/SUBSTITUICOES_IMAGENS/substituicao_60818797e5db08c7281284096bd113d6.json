@@ -1,0 +1,21 @@
+{
+  "product_id": "85a8e720-45e6-40fd-adef-ae09580849c1",
+  "codigo": "BVT 6516",
+  "images": [
+    {
+      "file": "85a8e720-45e6-40fd-adef-ae09580849c1_1.jpg",
+      "sha256": "eced0848ab96e92e95eb8dd255fa829d781134a1990eeb3b8d0ca5549c4778fc"
+    }
+  ],
+  "new_images": [
+    "substituicao_60818797e5db08c7281284096bd113d6_1.jpg"
+  ],
+  "previous_images": [
+    "85a8e720-45e6-40fd-adef-ae09580849c1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_60818797e5db08c7281284096bd113d6_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:44:55.367546+00:00"
+}

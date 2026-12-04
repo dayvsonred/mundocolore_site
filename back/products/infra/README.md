@@ -17,6 +17,29 @@
 - `PATCH /products/{id}` atualiza dados do produto, incluindo `is_active`.
 - `DELETE /products/{id}` deleta o produto.
 
+## Substituir fotos e inativar as anteriores
+
+Depois de enviar todas as fotos novas por `POST /products/{id}/images`, use
+a mesma rota PATCH de imagem principal com:
+
+```json
+{
+  "image_name": "nova-1.jpg",
+  "image_names": ["nova-1.jpg", "nova-2.jpg"],
+  "archive_previous": true
+}
+```
+
+Todas as imagens indicadas precisam existir no produto. A primeira vira a
+principal e somente as selecionadas ficam em `images`, `image_keys`, `image_urls`,
+`image` e `image_url`. As demais sao preservadas em `archived_images` com nome,
+chave S3, URL, data de arquivamento e `is_active=false`. Nao ha exclusao no S3.
+O arquivo inteiro de referencias e atualizado em uma unica gravacao no DynamoDB.
+As respostas para clientes omitem o historico de imagens arquivadas.
+
+Sem `archive_previous`, o PATCH continua apenas definindo a imagem principal,
+como no gerenciador atual do site. Nao e necessaria uma nova rota no API Gateway.
+
 ## Busca eficiente no DynamoDB
 
 A tabela `mundocolore-products` usa `PAY_PER_REQUEST` e ja tem indices para evitar scan:
@@ -68,6 +91,11 @@ aws apigateway create-deployment --rest-api-id b8i4etrh23 --stage-name prod --pr
 ```
 
 ## Exemplo de Produto
+
+O cadastramento individual e a importacao de arquivo aceitam os campos opcionais
+`codigo_b` e `composicao` para catalogos como o Precoce V1. Esses campos sao
+preservados no DynamoDB e nas respostas do produto. O codigo principal completo
+continua em `produto_id`, inclusive quando contem letras e espacos.
 
 ```json
 {

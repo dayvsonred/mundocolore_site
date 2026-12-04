@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import mimetypes
 import os
@@ -16,14 +17,25 @@ from urllib.request import Request, urlopen
 
 from catalog_image_finder import find_latest_price_json, process_catalog_images
 from price_extractor import ExtractionError, count_pdf_pages, process_price_pdf, validate_price_pdf
+from precoce_catalog_extractor import PricedCatalogResult, process_priced_catalog
+from precoce_v1_panel import PrecoceV1Panel, V1_STYLE
+from price_image_cleaner import prepare_price_free_image, PriceRemovalError
+from unpriced_catalog_extractor import UNPRICED_READER_VERSION, process_unpriced_catalog_images
+from product_image_replacement import (
+    ImageReplacementError, ReplacementApiNotSupported,
+    replace_existing_images, resolve_existing_product,
+)
 
 
 try:
-    from PySide6.QtCore import QObject, QSettings, QThread, Signal, Slot
+    from PySide6.QtCore import QObject, QSettings, QThread, QTimer, QUrl, Signal, Slot
+    from PySide6.QtGui import QDesktopServices
     from PySide6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QComboBox,
         QFormLayout,
+        QFileDialog,
         QFrame,
         QGridLayout,
         QGroupBox,
@@ -35,6 +47,7 @@ try:
         QMainWindow,
         QMessageBox,
         QPushButton,
+        QScrollArea,
         QSpinBox,
         QStackedWidget,
         QTextEdit,
@@ -230,10 +243,10 @@ def import_products_file_api(
     )
 
 
-def upload_product_image_api(token: str, product_id: str, image_path: Path) -> dict:
+def upload_product_image_api(token: str, product_id: str, image_path: Path, *, file_name: str | None = None) -> dict:
     content_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
     payload = {
-        "file_name": image_path.name,
+        "file_name": file_name or image_path.name,
         "content_base64": base64.b64encode(image_path.read_bytes()).decode("ascii"),
         "content_type": content_type,
     }
@@ -247,6 +260,99 @@ def upload_product_image_api(token: str, product_id: str, image_path: Path) -> d
             "Content-Type": "application/json",
         },
     )
+
+
+def replace_product_images_api(token: str, product_id: str, image_names: list[str]) -> dict:
+    return _request_json(
+        f"/products/{quote(product_id, safe='')}/images",
+        method="PATCH",
+        data=json.dumps({"image_name": image_names[0], "image_names": image_names, "archive_previous": True}).encode("utf-8"),
+        headers={"Accept": "application/json", "Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+
+
+class ImageReplacementWorker(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+    progress = Signal(str)
+
+    def __init__(self, token: str, products: list[dict], brand: str, year: str, collection_slug: str, source_dirs: list[Path], journal_dir: Path, remove_prices: bool = False, clean_image_dir: Path | None = None):
+        super().__init__()
+        self.token, self.products = token, products
+        self.scope = (brand, year, collection_slug)
+        self.source_dirs, self.journal_dir = source_dirs, journal_dir
+        self.remove_prices = remove_prices
+        self.clean_image_dir = clean_image_dir
+
+    def _prepare_image(self, path: Path) -> Path:
+        self.progress.emit(f"Verificando preços em {path.name}…")
+        result = prepare_price_free_image(path, self.clean_image_dir)
+        self.progress.emit(f"{path.name}: {result.prices_removed} preço(s) removido(s).")
+        return result.image_path
+
+    @Slot()
+    def run(self):
+        try:
+            self.progress.emit("Consultando os produtos já cadastrados nesta marca e coleção…")
+            remote_products = fetch_products_api(self.token, *self.scope)
+            summary = {"replaced": 0, "already_current": 0, "missing": 0, "failed": 0, "uploaded": 0}
+            planned = {}
+            for local in self.products:
+                code = local.get("produto_id") or local.get("codigo") or "sem código"
+                try:
+                    remote = resolve_existing_product(local, remote_products)
+                    if remote is None:
+                        summary["missing"] += 1
+                        self.progress.emit(f"{code}: não encontrado no site. Nenhum produto será criado.")
+                        continue
+                    remote_id = str(remote.get("id") or remote.get("UUID"))
+                    planned.setdefault(remote_id, []).append((local, remote))
+                except ImageReplacementError as exc:
+                    summary["failed"] += 1
+                    self.progress.emit(f"{code}: {exc}")
+            for group in planned.values():
+                if len(group) != 1:
+                    summary["failed"] += len(group)
+                    self.progress.emit(f"{group[0][0].get('produto_id')}: vários registros locais apontam para o mesmo produto; revise antes de substituir.")
+                    continue
+                local, remote = group[0]
+                try:
+                    result = replace_existing_images(self.token, local, remote, self.source_dirs, self.journal_dir, upload_image=upload_product_image_api, activate_images=replace_product_images_api, progress=self.progress.emit, prepare_image=self._prepare_image if self.remove_prices else None)
+                    summary["already_current" if result.already_current else "replaced"] += 1
+                    summary["uploaded"] += result.uploaded_count
+                    self.progress.emit(f"{local.get('produto_id')}: imagens já atualizadas." if result.already_current else f"{local.get('produto_id')}: novas imagens ativas; antigas arquivadas. Histórico: {result.journal_path.name}")
+                except ReplacementApiNotSupported:
+                    raise
+                except (ApiError, ImageReplacementError, PriceRemovalError, OSError) as exc:
+                    if isinstance(exc, ApiError) and ("401" in str(exc) or "invalid token" in str(exc).lower()):
+                        raise
+                    summary["failed"] += 1
+                    self.progress.emit(f"{local.get('produto_id')}: substituição não concluída: {exc}")
+            self.finished.emit(summary)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class PriceImagePreviewWorker(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+    progress = Signal(str)
+
+    def __init__(self, images: list[Path], cache_dir: Path):
+        super().__init__()
+        self.images, self.cache_dir = images, cache_dir
+
+    @Slot()
+    def run(self):
+        try:
+            removed = 0
+            for index, path in enumerate(self.images, 1):
+                self.progress.emit(f"Preparando prévia sem preço · imagem {index} de {len(self.images)}")
+                result = prepare_price_free_image(path, self.cache_dir)
+                removed += result.prices_removed
+            self.finished.emit({"images": len(self.images), "removed": removed, "directory": self.cache_dir})
+        except Exception as exc:
+            self.failed.emit(str(exc))
 
 
 class PriceProcessWorker(QObject):
@@ -344,6 +450,33 @@ class CatalogImageWorker(QObject):
         except Exception as exc:
             detail = f"{exc}\n\n{traceback.format_exc()}"
             self.failed.emit(detail)
+
+
+class PricedCatalogWorker(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+    progress = Signal(str)
+
+    def __init__(self, pdf_path: Path, output_dir: Path, collection: str, start_page: int, end_page: int, mode: str = "both", session_path: Path | None = None, image_only_scope: tuple | None = None, token: str = "") -> None:
+        super().__init__()
+        self.args = (pdf_path, output_dir, collection, start_page, end_page)
+        self.mode = mode
+        self.session_path = session_path
+        self.image_only_scope, self.token = image_only_scope, token
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            if self.image_only_scope is not None:
+                self.progress.emit("Consultando os produtos já cadastrados para associar as fotos…")
+                products = fetch_products_api(self.token, *self.image_only_scope)
+                pdf, output, collection, start, end = self.args
+                result = process_unpriced_catalog_images(pdf, output, collection, products, start, end, self.progress.emit)
+            else:
+                result = process_priced_catalog(*self.args, mode=self.mode, session_path=self.session_path, progress=self.progress.emit)
+            self.finished.emit(result)
+        except Exception as exc:
+            self.failed.emit(f"{exc}\n\n{traceback.format_exc()}")
 
 
 class MainWindow(QMainWindow):
@@ -455,11 +588,13 @@ class MainWindow(QMainWindow):
 
     def _build_brand_page(self) -> QWidget:
         page = QWidget()
+        self.brand_workspace = page
         root = QVBoxLayout(page)
         root.setContentsMargins(24, 24, 24, 24)
 
         top = QHBoxLayout()
         back = QPushButton("Voltar")
+        self.brand_back_btn = back
         back.clicked.connect(lambda: self.stack.setCurrentWidget(self.home_page))
         self.brand_page_title = QLabel("")
         self.brand_page_title.setObjectName("Title")
@@ -468,24 +603,45 @@ class MainWindow(QMainWindow):
         top.addStretch(1)
         root.addLayout(top)
 
+        self.model_box = QGroupBox("Modelo de cadastramento Precoce")
+        model_layout = QVBoxLayout(self.model_box)
+        self.model_combo = QComboBox()
+        self.model_combo.addItem("default", "default")
+        self.model_combo.addItem("V1 - imagem com preco e codigo e descrição", "precoce_v1")
+        self.model_description = QLabel()
+        self.model_description.setWordWrap(True)
+        model_layout.addWidget(self.model_combo)
+        model_layout.addWidget(self.model_description)
+        root.addWidget(self.model_box)
+
         content = QHBoxLayout()
         content.setSpacing(18)
         root.addLayout(content, 1)
 
         collections_box = QGroupBox("Colecoes")
+        self.collections_box = collections_box
         collections_layout = QVBoxLayout(collections_box)
         self.collections_list = QListWidget()
         self.collections_list.currentItemChanged.connect(self._collection_changed)
         refresh_btn = QPushButton("Atualizar colecoes da API")
+        self.refresh_collections_btn = refresh_btn
         refresh_btn.clicked.connect(self.refresh_collections)
         collections_layout.addWidget(self.collections_list, 1)
         collections_layout.addWidget(refresh_btn)
         content.addWidget(collections_box, 1)
 
-        right = QVBoxLayout()
-        content.addLayout(right, 2)
+        right_panel = QWidget()
+        right = QVBoxLayout(right_panel)
+        right.setContentsMargins(0, 0, 0, 0)
+        right_scroll = QScrollArea()
+        self.brand_scroll = right_scroll
+        right_scroll.setWidgetResizable(True)
+        right_scroll.setFrameShape(QFrame.NoFrame)
+        right_scroll.setWidget(right_panel)
+        content.addWidget(right_scroll, 2)
 
         files_box = QGroupBox("Arquivos da colecao")
+        self.files_box = files_box
         files_layout = QVBoxLayout(files_box)
         self.pdfs_list = QListWidget()
         files_layout.addWidget(self.pdfs_list)
@@ -497,7 +653,9 @@ class MainWindow(QMainWindow):
         right.addWidget(self.collection_api_info_label)
 
         form_box = QGroupBox("PDFs e paginas")
+        self.pdf_form_box = form_box
         form = QFormLayout(form_box)
+        self.pdf_form = form
         self.price_pdf_combo = QComboBox()
         self.catalog_pdf_combo = QComboBox()
         self.price_pages_label = QLabel("-")
@@ -514,14 +672,18 @@ class MainWindow(QMainWindow):
         form.addRow("Paginas da tabela", self.price_pages_label)
         form.addRow("Pagina inicial tabela", self.price_start)
         form.addRow("Pagina final tabela", self.price_end)
-        self._add_separator(form)
+        self.price_separator = QFrame()
+        self.price_separator.setFrameShape(QFrame.HLine)
+        form.addRow(self.price_separator)
         form.addRow("Catalogo de produtos", self.catalog_pdf_combo)
         form.addRow("Paginas do catalogo", self.catalog_pages_label)
         form.addRow("Pagina inicial catalogo", self.catalog_start)
         form.addRow("Pagina final catalogo", self.catalog_end)
         right.addWidget(form_box)
 
-        actions = QHBoxLayout()
+        self.default_actions = QWidget()
+        actions = QHBoxLayout(self.default_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
         self.process_price_btn = QPushButton("Processar precos de custo")
         self.process_price_btn.clicked.connect(self.process_price_table)
         self.validate_price_btn = QPushButton("Validar precos de custo")
@@ -531,10 +693,39 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.process_price_btn)
         actions.addWidget(self.validate_price_btn)
         actions.addWidget(self.catalog_btn)
-        right.addLayout(actions)
+        right.addWidget(self.default_actions)
+
+        self.v1_panel = PrecoceV1Panel()
+        self.v1_panel.choosePdf.connect(self.choose_v1_pdf)
+        self.v1_panel.pdfIndexChanged.connect(self.catalog_pdf_combo.setCurrentIndex)
+        self.v1_panel.modeRequested.connect(self.process_priced_catalog)
+        self.v1_panel.start.valueChanged.connect(self._v1_range_changed)
+        self.v1_panel.end.valueChanged.connect(self._v1_range_changed)
+        self.priced_catalog_btn = self.v1_panel.both_btn
+        right.insertWidget(0, self.v1_panel)
 
         site_box = QGroupBox("Cadastro no site")
+        self.site_box = site_box
         site_layout = QVBoxLayout(site_box)
+        self.v1_send_hint = QLabel("Depois de conferir o resultado, envie os dados dos produtos e, em seguida, as imagens.")
+        self.v1_send_hint.setWordWrap(True)
+        site_layout.addWidget(self.v1_send_hint)
+        self.remove_prices_check = QCheckBox("O PDF tem preços (R$). Remover os preços das fotos ao enviar ou reenviar.")
+        self.remove_prices_check.setToolTip("Cria cópias para envio e preserva as fotos originais. Confira a prévia antes de enviar.")
+        self.remove_prices_check.toggled.connect(self._price_removal_changed)
+        self.v1_panel.remove_prices_check.toggled.connect(self.remove_prices_check.setChecked)
+        site_layout.addWidget(self.remove_prices_check)
+        self.preview_clean_images_btn = QPushButton("Conferir imagens sem preço")
+        self.preview_clean_images_btn.clicked.connect(self.preview_price_free_images)
+        site_layout.addWidget(self.preview_clean_images_btn)
+        self.site_upload_mode = QComboBox()
+        self.site_upload_mode.addItem("Cadastrar produtos e enviar imagens", "register")
+        self.site_upload_mode.addItem("Somente substituir imagens de produtos existentes", "replace_images")
+        self.site_upload_mode.currentIndexChanged.connect(self._refresh_upload_files)
+        site_layout.addWidget(self.site_upload_mode)
+        self.site_upload_mode_hint = QLabel()
+        self.site_upload_mode_hint.setWordWrap(True)
+        site_layout.addWidget(self.site_upload_mode_hint)
         self.pending_products_file_label = QLabel("")
         self.pending_products_file_label.setWordWrap(True)
         self.sent_products_file_label = QLabel("")
@@ -555,6 +746,7 @@ class MainWindow(QMainWindow):
         right.addWidget(site_box)
 
         products_box = QGroupBox("Produtos cadastrados no site")
+        self.site_products_box = products_box
         products_layout = QVBoxLayout(products_box)
         products_top = QHBoxLayout()
         self.site_products_status = QLabel("Selecione uma colecao.")
@@ -569,13 +761,309 @@ class MainWindow(QMainWindow):
         right.addWidget(products_box, 1)
 
         log_box = QGroupBox("Resultado")
+        self.log_box = log_box
         log_layout = QVBoxLayout(log_box)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         log_layout.addWidget(self.log)
         right.addWidget(log_box, 1)
 
+        self.model_combo.currentIndexChanged.connect(self._model_changed)
+        self.v1_panel.source_mode.currentIndexChanged.connect(self._v1_source_mode_changed)
+        self._model_changed()
+
         return page
+
+    def _price_removal_changed(self, enabled: bool) -> None:
+        self.v1_panel.remove_prices_check.blockSignals(True)
+        self.v1_panel.remove_prices_check.setChecked(enabled)
+        self.v1_panel.remove_prices_check.blockSignals(False)
+        if getattr(self, "_price_removal_key", None):
+            self.settings.setValue(self._price_removal_key, "true" if enabled else "false")
+        self._refresh_upload_files()
+
+    def _load_price_removal_option(self, pdf_path: Path | None) -> None:
+        self._price_removal_key = "images/remove_prices/" + hashlib.sha256(str(pdf_path).casefold().encode("utf-8")).hexdigest() if pdf_path else None
+        enabled = self._read_setting(self._price_removal_key).lower() == "true" if self._price_removal_key and not self._using_image_only_source() else False
+        for check in (self.remove_prices_check, self.v1_panel.remove_prices_check):
+            check.blockSignals(True)
+            check.setChecked(enabled)
+            check.blockSignals(False)
+
+    def _prepared_image_product_file(self) -> Path | None:
+        if not self.active_pending_dir or not self.active_sent_dir:
+            return None
+        if self._is_priced_catalog():
+            return self._v1_product_file(self.active_pending_dir) or self._v1_product_file(self.active_sent_dir)
+        prefix = self._active_collection_prefix()
+        return self._latest_products_file(self.active_pending_dir, prefix) or self._latest_products_file(self.active_sent_dir, prefix)
+
+    def preview_price_free_images(self) -> None:
+        if self.thread is not None or not self.remove_prices_check.isChecked():
+            return
+        source = self._prepared_image_product_file()
+        if not source or not self.active_pending_images_dir or not self.active_sent_images_dir:
+            QMessageBox.warning(self, "Prepare as imagens", "Extraia as imagens do PDF antes de conferir a versão sem preço.")
+            return
+        try:
+            images = []
+            for product in self._read_product_file(source):
+                names = product.get("imagem") or product.get("images") or []
+                for name in ([names] if isinstance(names, str) else names):
+                    basename = Path(str(name)).name
+                    path = next((directory / basename for directory in (self.active_pending_images_dir, self.active_sent_images_dir) if (directory / basename).is_file()), None)
+                    if path is None:
+                        raise ValueError(f"Imagem local não encontrada: {basename}")
+                    if path not in images:
+                        images.append(path)
+            if not images:
+                raise ValueError("O arquivo não contém imagens para conferir.")
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Imagens sem preço", str(exc))
+            return
+        self._set_price_buttons_enabled(False)
+        self.thread = QThread()
+        self.worker = PriceImagePreviewWorker(images, self.active_pending_dir / "IMAGENS_SEM_PRECO")
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.progress.connect(self.statusBar().showMessage)
+        self.worker.progress.connect(self.v1_panel.show_progress)
+        self.worker.finished.connect(self._price_preview_finished)
+        self.worker.failed.connect(self._price_preview_failed)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.failed.connect(self.thread.quit)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self._thread_finished)
+        self.thread.start()
+
+    @Slot(object)
+    def _price_preview_finished(self, result: dict) -> None:
+        message = f"{result['images']} imagem(ns) verificadas; {result['removed']} preço(s) removido(s). Confira as cópias antes de enviar."
+        self._log(message)
+        self.v1_panel.show_progress(message)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(result["directory"].resolve())))
+
+    @Slot(str)
+    def _price_preview_failed(self, detail: str) -> None:
+        self._log(f"Não foi possível preparar as imagens sem preço: {detail}")
+        self.v1_panel.show_progress("Prévia sem preço não concluída. Confira os detalhes antes de enviar.")
+        QMessageBox.warning(self, "Imagens sem preço", detail)
+
+    def _is_precoce(self) -> bool:
+        return self._normalized_brand_key(self.active_brand_key) == "PRECOCE"
+
+    def _is_priced_catalog(self) -> bool:
+        return self._is_precoce() and self.model_combo.currentData() == "precoce_v1"
+
+    def _using_image_only_source(self) -> bool:
+        return self._is_priced_catalog() and self.v1_panel.source_mode.currentData() == "images_only"
+
+    def _v1_source_mode_changed(self) -> None:
+        self.v1_panel.reset_result()
+        if self._using_image_only_source():
+            self.remove_prices_check.setChecked(False)
+            self.site_upload_mode.setCurrentIndex(1)
+        self.site_upload_mode.setEnabled(self.thread is None and not self._using_image_only_source())
+        self._restore_v1_reading()
+        self._refresh_upload_files()
+
+    def _model_changed(self) -> None:
+        v1 = self._is_priced_catalog()
+        self.model_box.setVisible(self._is_precoce())
+        self.model_description.setText(
+            "V1: use um unico PDF com fotos, CODIGO, CODIGO B, TAMANHO, DESCRICAO e PREÇO CUSTO. "
+            "Paginas ilustrativas sao ignoradas; registros incompletos ficam na planilha de revisao."
+            if v1 else
+            "default: primeiro processe uma tabela de precos e produtos; depois use um PDF do catalogo "
+            "onde estao as imagens desses produtos."
+        )
+        for widget in (self.price_pdf_combo, self.price_pages_label, self.price_start, self.price_end, self.price_separator):
+            self.pdf_form.setRowVisible(widget, not v1)
+        for button in (self.process_price_btn, self.validate_price_btn, self.catalog_btn):
+            button.setVisible(not v1)
+        self.priced_catalog_btn.setVisible(v1)
+        self.v1_panel.setVisible(v1)
+        self.v1_send_hint.setVisible(v1)
+        for widget in (self.files_box, self.pdf_form_box, self.default_actions, self.site_products_box, self.log_box, self.collection_api_info_label):
+            widget.setVisible(not v1)
+        self.site_box.setTitle("4. Envie para o site" if v1 else "Cadastro no site")
+        self.collections_box.setMaximumWidth(250 if v1 else 16777215)
+        self.brand_workspace.setObjectName("PrecoceV1Brand" if v1 else "")
+        self.brand_workspace.setStyleSheet(V1_STYLE if v1 else "")
+        self.model_description.setVisible(not v1)
+        self._sync_v1_pdf()
+        if self._using_image_only_source():
+            self.site_upload_mode.setCurrentIndex(1)
+            self.site_upload_mode.setEnabled(False)
+        if not v1 and self.thread is None:
+            self._set_upload_buttons_enabled(True)
+        if hasattr(self, "pending_products_file_label"):
+            self._refresh_upload_files()
+
+    def process_priced_catalog(self, mode: str = "both") -> None:
+        if not self._is_priced_catalog() or self.thread is not None:
+            return
+        self._sync_v1_pdf()
+        context = self._active_collection_context()
+        pdf_path = self.catalog_pdf_combo.currentData()
+        if not context or not pdf_path or not self.active_pending_dir:
+            QMessageBox.warning(self, "Dados incompletos", "Selecione a colecao e o PDF do catalogo V1.")
+            return
+        start, end = self.v1_panel.start.value(), self.v1_panel.end.value()
+        if end < start:
+            QMessageBox.warning(self, "Paginas invalidas", "A pagina final deve ser maior ou igual a inicial.")
+            return
+        session_path = self.v1_panel.session_path
+        only_images = self._using_image_only_source()
+        if only_images and mode != "images":
+            return
+        if mode == "images" and session_path is None and not only_images:
+            QMessageBox.warning(self, "Leia os produtos primeiro", "Use Ler produtos antes de extrair as imagens deste PDF.")
+            return
+        if mode != "images" or only_images:
+            self.v1_panel.reset_result()
+        self._set_price_buttons_enabled(False)
+        self.v1_panel.show_progress("Preparando a leitura do catálogo…")
+        self.statusBar().showMessage("Preparando a leitura do catálogo…")
+        QTimer.singleShot(0, lambda: self.brand_scroll.ensureWidgetVisible(self.v1_panel.status, 0, 30))
+        self._log(f"Precoce V1 ({mode}): {Path(pdf_path).name}, paginas {start}-{end}.")
+        self.thread = QThread()
+        data = context["data"]
+        scope = (self.active_brand_key, str(data.get("year") or ""), str(data.get("slug") or data.get("name") or "")) if only_images else None
+        self.worker = PricedCatalogWorker(Path(pdf_path), self.active_pending_dir, context["directory_name"], start, end, mode, session_path, scope, self.token)
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.finished.connect(self._priced_catalog_finished)
+        self.worker.failed.connect(self._priced_catalog_failed)
+        self.worker.progress.connect(self.v1_panel.show_progress)
+        self.worker.progress.connect(self.statusBar().showMessage)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.failed.connect(self.thread.quit)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self._thread_finished)
+        self.thread.start()
+
+    @Slot(object)
+    def _priced_catalog_finished(self, result: object) -> None:
+        self._log(f"V1: {len(result.records)} produto(s) prontos; {result.review_count} registro(s) para revisar.")
+        self._log(f"Paginas ilustrativas ignoradas: {result.ignored_pages}")
+        self._log(f"Conferencia Excel: {result.excel_path}")
+        self._log(f"Relatorio JSON: {result.report_json_path}")
+        for warning in result.warnings:
+            self._log(warning)
+        self.v1_panel.show_result(result)
+        if result.output_json_path:
+            # Keep V1 review reports beside their import file for easy inspection.
+            self._log(f"JSON para envio: {result.output_json_path}")
+            self._refresh_upload_files()
+        else:
+            self._log("Leitura dos produtos salva. Extraia as imagens para preparar o envio." if result.records else "Nenhum produto aprovado. Confira a planilha de revisao.")
+        self._refresh_upload_files()
+
+    @Slot(str)
+    def _priced_catalog_failed(self, detail: str) -> None:
+        self.v1_panel.show_progress("A leitura não foi concluída. Confira o erro e tente novamente.")
+        if not self._handle_expired_session(ApiError(detail)):
+            self._price_process_failed(detail)
+
+    def choose_v1_pdf(self) -> None:
+        context = self._active_collection_context()
+        if not context:
+            QMessageBox.warning(self, "Escolha a coleção", "Selecione a coleção antes de escolher o catálogo.")
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, "Selecionar catálogo Precoce V1", str(context["path"]), "Catálogo PDF (*.pdf *.PDF)")
+        if not filename:
+            return
+        path = Path(filename).resolve()
+        try:
+            count_pdf_pages(path)
+        except Exception as exc:
+            QMessageBox.warning(self, "PDF inválido", str(exc))
+            return
+        index = next((i for i in range(self.catalog_pdf_combo.count()) if Path(self.catalog_pdf_combo.itemData(i)).resolve() == path), -1)
+        if index < 0:
+            self.catalog_pdf_combo.addItem(path.name, path)
+            index = self.catalog_pdf_combo.count() - 1
+        self.catalog_pdf_combo.setCurrentIndex(index)
+        self._sync_v1_pdf()
+
+    def _sync_v1_pdf(self) -> None:
+        if not hasattr(self, "v1_panel"):
+            return
+        panel = self.v1_panel
+        panel.pdf_combo.blockSignals(True)
+        panel.pdf_combo.clear()
+        for index in range(self.catalog_pdf_combo.count()):
+            panel.pdf_combo.addItem(self.catalog_pdf_combo.itemText(index), self.catalog_pdf_combo.itemData(index))
+        panel.pdf_combo.setCurrentIndex(self.catalog_pdf_combo.currentIndex())
+        panel.pdf_combo.blockSignals(False)
+        value = self.catalog_pdf_combo.currentData()
+        path = Path(value).resolve() if value else None
+        try:
+            signature = (path.stat().st_size, path.stat().st_mtime_ns) if path else None
+        except OSError:
+            signature = None
+        if path == panel.source_path and signature == getattr(panel, "source_signature", None):
+            return
+        panel.source_path = path
+        self._load_price_removal_option(path)
+        panel.source_signature = signature
+        panel.pdf_combo.setToolTip(str(path or ""))
+        panel.reset_result()
+        pages = 1
+        try:
+            if path:
+                pages = count_pdf_pages(path)
+                panel.pages_label.setText(f"{pages} página(s)")
+                panel.pdf_hint.setText("O arquivo permanece na pasta original. Leia o catálogo inteiro ou ajuste as páginas abaixo.")
+            else:
+                panel.pages_label.setText("Nenhum arquivo carregado")
+        except Exception as exc:
+            panel.source_path = None
+            panel.pages_label.setText("PDF indisponível")
+            panel.status.setText(str(exc))
+        for spin, value in ((panel.start, 1), (panel.end, pages)):
+            spin.blockSignals(True)
+            spin.setMaximum(max(1, pages))
+            spin.setValue(value)
+            spin.blockSignals(False)
+        self._restore_v1_reading()
+        panel.update_buttons()
+        if hasattr(self, "pending_products_file_label"):
+            self._refresh_upload_files()
+
+    def _v1_range_changed(self) -> None:
+        self.v1_panel.reset_result()
+        self._restore_v1_reading()
+        self._refresh_upload_files()
+
+    def _restore_v1_reading(self) -> None:
+        panel = self.v1_panel
+        context = self._active_collection_context()
+        if not panel.source_path or not context or not self.active_pending_dir:
+            return
+        try:
+            stat = panel.source_path.stat()
+            sessions = sorted(self.active_pending_dir.glob(f"{context['directory_name']}_v1_sessao_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            for saved in sessions:
+                session = json.loads(saved.read_text(encoding="utf-8"))
+                if session.get("source_mode", "priced") != self.v1_panel.source_mode.currentData():
+                    continue
+                if session.get("source_mode") == "images_only" and session.get("image_reader_version", 0) != UNPRICED_READER_VERSION:
+                    continue
+                identity = session["pdf"]
+                if session.get("version") != 1 or Path(identity["path"]) != panel.source_path or identity["size"] != stat.st_size or identity["mtime_ns"] != stat.st_mtime_ns:
+                    continue
+                if (session["start_page"], session["end_page"]) != (panel.start.value(), panel.end.value()):
+                    continue
+                report = session["report"]
+                result = PricedCatalogResult(session["records"], None, Path(session["report_json_path"]), Path(session["excel_path"]), self.active_pending_dir / "IMAGEMS", len(report["revisar"]), report["paginas_ignoradas"], report["avisos"], "images_only" if session.get("source_mode") == "images_only" else "both" if session.get("output_json_path") else "products", Path(session["data_json_path"]), saved)
+                panel.show_result(result)
+                break
+        except (OSError, ValueError, KeyError, TypeError):
+            panel.reset_result()
 
     def _page_spinbox(self) -> QSpinBox:
         spin = QSpinBox()
@@ -833,6 +1321,8 @@ class MainWindow(QMainWindow):
 
     def _open_brand_page(self, brand: dict) -> None:
         self._activate_brand(brand)
+        self.model_combo.setCurrentIndex(0)
+        self._model_changed()
         self.brand_page_title.setText(self.active_brand_label)
         self.stack.setCurrentWidget(self.brand_page)
         collections = self.collections_by_brand.get(self._normalized_brand_key(self.active_brand_key), [])
@@ -862,11 +1352,49 @@ class MainWindow(QMainWindow):
         return True
 
     def _refresh_upload_files(self) -> None:
+        replacing = self._is_replacing_images()
+        cleaning = self.remove_prices_check.isChecked()
+        self.preview_clean_images_btn.setEnabled(cleaning and self.thread is None and self._prepared_image_product_file() is not None)
+        self.v1_send_hint.setText("Envie as novas fotos para substituir as imagens dos produtos já cadastrados no site." if replacing else "Depois de conferir o resultado, envie os dados dos produtos e, em seguida, as imagens.")
+        self.upload_images_btn.setText("Substituir imagens no site" if replacing else "Enviar imagens sem preço" if cleaning else "Enviar imagens")
+        object_name = "V1Primary" if replacing and self._is_priced_catalog() else ""
+        if self.upload_images_btn.objectName() != object_name:
+            self.upload_images_btn.setObjectName(object_name)
+            self.upload_images_btn.style().unpolish(self.upload_images_btn)
+            self.upload_images_btn.style().polish(self.upload_images_btn)
+        self.upload_products_btn.setVisible(not replacing)
+        self.site_upload_mode_hint.setText(
+            "Busca pelo código e grade na marca e coleção selecionadas. As imagens antigas só deixam de aparecer após o envio das novas. Preços e dados cadastrais não são reenviados."
+            if replacing else "Envie primeiro os dados dos produtos e depois suas imagens."
+        )
         if not self.active_pending_dir or not self.active_sent_dir:
+            if self._is_priced_catalog():
+                self.pending_products_file_label.setText("Selecione uma coleção e prepare os produtos e as imagens.")
+                self.sent_products_file_label.setText("Nada é enviado automaticamente durante a leitura do PDF.")
+                self.upload_products_btn.setEnabled(False)
+                self.upload_images_btn.setEnabled(False)
             return
         prefix = self._active_collection_prefix()
-        pending_file = self._latest_products_file(self.active_pending_dir, prefix)
-        sent_file = self._latest_products_file(self.active_sent_dir, prefix)
+        pending_file = self._v1_product_file(self.active_pending_dir) if self._is_priced_catalog() else self._latest_products_file(self.active_pending_dir, prefix)
+        sent_file = self._v1_product_file(self.active_sent_dir) if self._is_priced_catalog() else self._latest_products_file(self.active_sent_dir, prefix)
+        if replacing:
+            source = pending_file or sent_file
+            self.pending_products_file_label.setText("Novas imagens preparadas para os produtos desta coleção." if source else "Prepare os produtos e suas novas imagens para substituir.")
+            self.pending_products_file_label.setToolTip(str(source or ""))
+            self.sent_products_file_label.setText("Somente produtos já existentes serão atualizados. Os arquivos antigos serão preservados e ficarão inativos.")
+            idle = self.thread is None and not self.v1_panel.busy
+            self.upload_products_btn.setEnabled(False)
+            self.upload_images_btn.setEnabled(idle and source is not None)
+            return
+        if self._is_priced_catalog():
+            self.pending_products_file_label.setText("Produtos e imagens preparados para enviar." if pending_file else "Prepare os produtos e as imagens para liberar o envio.")
+            self.sent_products_file_label.setText("Dados dos produtos enviados. Você já pode enviar as imagens." if sent_file else "Nada é enviado automaticamente durante a leitura do PDF.")
+            self.pending_products_file_label.setToolTip(str(pending_file or ""))
+            self.sent_products_file_label.setToolTip(str(sent_file or ""))
+            idle = self.thread is None and not self.v1_panel.busy
+            self.upload_products_btn.setEnabled(idle and pending_file is not None)
+            self.upload_images_btn.setEnabled(idle and sent_file is not None)
+            return
         if pending_file:
             self.pending_products_file_label.setText(f"Arquivo pronto para enviar dados: {pending_file.name}")
         else:
@@ -876,7 +1404,22 @@ class MainWindow(QMainWindow):
         else:
             self.sent_products_file_label.setText("Arquivo para envio de imagens: envie primeiro os dados dos produtos.")
 
+    def _v1_product_file(self, directory: Path) -> Path | None:
+        if not self.v1_panel.session_path:
+            return None
+        try:
+            session = json.loads(self.v1_panel.session_path.read_text(encoding="utf-8"))
+            output = session.get("output_json_path")
+            if not output:
+                return None
+            candidate = directory / Path(output).name
+            return candidate if candidate.is_file() else None
+        except (OSError, ValueError):
+            return None
+
     def send_product_file(self) -> None:
+        if self._is_replacing_images():
+            return
         if not self.token:
             self._show_login()
             return
@@ -886,7 +1429,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Colecao", "Selecione uma colecao cadastrada na API.")
             return
 
-        product_file = self._latest_products_file(self.active_pending_dir, context["directory_name"])
+        product_file = self._v1_product_file(self.active_pending_dir) if self._is_priced_catalog() else self._latest_products_file(self.active_pending_dir, context["directory_name"])
         if not product_file:
             QMessageBox.warning(
                 self,
@@ -894,6 +1437,14 @@ class MainWindow(QMainWindow):
                 "Nenhum JSON com dados e imagens foi encontrado na pasta de produtos para cadastrar.",
             )
             self._refresh_upload_files()
+            return
+
+        try:
+            if any(product.get("somente_imagens") for product in self._read_product_file(product_file)):
+                QMessageBox.warning(self, "Arquivo somente de imagens", "Use Substituir imagens. Este arquivo não pode reenviar dados ou preços dos produtos.")
+                return
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Arquivo de produtos", str(exc))
             return
 
         collection_data = context["data"]
@@ -931,6 +1482,9 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Envio de produtos", f"{imported_count} produto(s) enviado(s).")
 
     def send_product_images(self) -> None:
+        if self._is_replacing_images():
+            self.replace_existing_product_images()
+            return
         if not self.token:
             self._show_login()
             return
@@ -945,7 +1499,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Colecao", "Selecione uma colecao cadastrada na API.")
             return
 
-        product_file = self._latest_products_file(self.active_sent_dir, context["directory_name"])
+        product_file = self._v1_product_file(self.active_sent_dir) if self._is_priced_catalog() else self._latest_products_file(self.active_sent_dir, context["directory_name"])
         if not product_file:
             QMessageBox.warning(
                 self,
@@ -953,6 +1507,10 @@ class MainWindow(QMainWindow):
                 "Envie os dados dos produtos antes de enviar as imagens.",
             )
             self._refresh_upload_files()
+            return
+
+        if self.remove_prices_check.isChecked():
+            self.replace_existing_product_images(source_file=product_file)
             return
 
         try:
@@ -1012,6 +1570,81 @@ class MainWindow(QMainWindow):
         else:
             QMessageBox.information(self, "Envio de imagens", summary)
 
+    def _is_replacing_images(self) -> bool:
+        return self.site_upload_mode.currentData() == "replace_images" or self._using_image_only_source()
+
+    def replace_existing_product_images(self, source_file: Path | None = None) -> None:
+        if not self.token:
+            self._show_login()
+            return
+        if self.thread is not None:
+            return
+        context = self._active_collection_context()
+        if not context or not self.active_pending_dir or not self.active_sent_dir or not self.active_history_dir or not self.active_pending_images_dir or not self.active_sent_images_dir:
+            QMessageBox.warning(self, "Escolha a coleção", "Selecione a marca e a coleção dos produtos existentes.")
+            return
+        prefix = context["directory_name"]
+        if source_file is not None:
+            source = source_file
+        elif self._is_priced_catalog():
+            source = self._v1_product_file(self.active_pending_dir) or self._v1_product_file(self.active_sent_dir)
+        else:
+            source = self._latest_products_file(self.active_pending_dir, prefix) or self._latest_products_file(self.active_sent_dir, prefix)
+        if not source:
+            QMessageBox.warning(self, "Prepare as imagens", "Gere o arquivo com os produtos e suas novas imagens antes de substituir.")
+            return
+        try:
+            products = self._read_product_file(source)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Arquivo de produtos", str(exc))
+            return
+        data = context["data"]
+        self._set_price_buttons_enabled(False)
+        self._log(f"Substituindo somente imagens dos produtos existentes. Arquivo: {source.name}")
+        self.thread = QThread()
+        self.worker = ImageReplacementWorker(self.token, products, self.active_brand_key, str(data.get("year") or ""), str(data.get("slug") or data.get("name") or ""), [self.active_pending_images_dir, self.active_sent_images_dir], self.active_history_dir / "SUBSTITUICOES_IMAGENS", self.remove_prices_check.isChecked(), self.active_pending_dir / "IMAGENS_SEM_PRECO")
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.progress.connect(self._log)
+        self.worker.progress.connect(self.statusBar().showMessage)
+        if self._is_priced_catalog():
+            self.worker.progress.connect(self.v1_panel.show_progress)
+        self.worker.finished.connect(self._image_replacement_finished)
+        self.worker.failed.connect(self._image_replacement_failed)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.failed.connect(self.thread.quit)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self._thread_finished)
+        self.thread.start()
+
+    @Slot(object)
+    def _image_replacement_finished(self, summary: dict) -> None:
+        message = (
+            f"{summary['replaced']} produto(s) com imagens substituídas.\n"
+            f"{summary['already_current']} já atualizado(s).\n"
+            f"{summary['missing']} não encontrado(s) no site.\n"
+            f"{summary['failed']} com pendências.\n"
+            f"{summary['uploaded']} foto(s) nova(s) enviada(s)."
+        )
+        self._log(message)
+        if self._is_priced_catalog():
+            self.v1_panel.show_progress(f"{summary['replaced']} produto(s) com fotos substituídas; {summary['failed']} pendência(s); {summary['missing']} não encontrado(s).")
+        self.statusBar().showMessage("Substituição de imagens concluída.", 10000)
+        self.refresh_site_products()
+        if summary["failed"] or summary["missing"]:
+            QMessageBox.warning(self, "Substituição de imagens", message)
+        else:
+            QMessageBox.information(self, "Substituição de imagens", message)
+
+    @Slot(str)
+    def _image_replacement_failed(self, detail: str) -> None:
+        self._log(f"Substituição de imagens não concluída: {detail}")
+        if self._is_priced_catalog():
+            self.v1_panel.show_progress("Substituição não concluída. Confira os detalhes da operação.")
+        if not self._handle_expired_session(ApiError(detail)):
+            QMessageBox.critical(self, "Substituição de imagens", detail)
+
     def _latest_products_file(self, directory: Path, collection_prefix: str = "") -> Path | None:
         pattern = (
             f"{collection_prefix}_produtos_com_imagens_*.json"
@@ -1023,6 +1656,18 @@ class MainWindow(QMainWindow):
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
+        if self._is_precoce():
+            v1 = self._is_priced_catalog()
+            files = [path for path in files if ("_produtos_com_imagens_v1_" in path.name) == v1]
+            if v1 and directory == self.active_pending_dir:
+                reports = sorted(directory.glob(f"{collection_prefix}_v1_revisao_*.json"), key=lambda path: path.stat().st_mtime, reverse=True)
+                if reports:
+                    try:
+                        report = json.loads(reports[0].read_text(encoding="utf-8"))
+                        if not report.get("produtos_prontos") and (not files or reports[0].stat().st_mtime >= files[0].stat().st_mtime):
+                            return None
+                    except (OSError, ValueError):
+                        return None
         return files[0] if files else None
 
     def _read_product_file(self, product_file: Path) -> list[dict]:
@@ -1276,9 +1921,7 @@ class MainWindow(QMainWindow):
             (
                 f"{heading}\n\nPasta da marca:\n{self.active_brand_dir}\n\n"
                 f"Pastas das colecoes cadastradas no site:\n{collection_summary}\n\n"
-                "Em cada pasta de colecao, adicione:\n"
-                "- o PDF da tabela de valores;\n"
-                "- o PDF do catalogo de produtos com as imagens.\n\n"
+                + self._input_files_help() + "\n\n"
                 "Marcas, colecoes, configuracoes de preco e produtos sao consultados no backend."
             ),
         )
@@ -1294,14 +1937,24 @@ class MainWindow(QMainWindow):
             self,
             "Colecao vazia",
             (
-                "Esta colecao esta vazia. Adicione nesta pasta o PDF da tabela de valores "
-                f"e o PDF do catalogo de produtos com as imagens:\n{collection_dir}"
+                f"Esta colecao esta vazia.\n{self._input_files_help()}\n\nPasta:\n{collection_dir}"
             ),
         )
+
+    def _input_files_help(self) -> str:
+        if self._is_precoce():
+            return (
+                "Escolha o modelo de cadastramento na tela da Precoce.\n"
+                "default: adicione a tabela de precos e produtos e o PDF das imagens.\n"
+                "V1: adicione somente o PDF com imagens, codigos, grade, descricao e precos.\n"
+                "Depois clique em Atualizar colecoes da API para reler os arquivos."
+            )
+        return "Em cada pasta de colecao, adicione o PDF da tabela de valores e o PDF do catalogo com as imagens."
 
     def _refresh_page_counts(self) -> None:
         self._set_page_info(self.price_pdf_combo, self.price_pages_label, self.price_start, self.price_end)
         self._set_page_info(self.catalog_pdf_combo, self.catalog_pages_label, self.catalog_start, self.catalog_end)
+        self._sync_v1_pdf()
 
     def _set_page_info(self, combo: QComboBox, label: QLabel, start: QSpinBox, end: QSpinBox) -> None:
         pdf_path = combo.currentData()
@@ -1516,22 +2169,47 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "Erro ao buscar imagens", detail.splitlines()[0] if detail else "Erro desconhecido.")
 
     def _thread_finished(self) -> None:
-        self._set_price_buttons_enabled(True)
         self.thread = None
         self.worker = None
+        self._set_price_buttons_enabled(True)
+        if self._is_priced_catalog():
+            self.statusBar().showMessage(self.v1_panel.status.text(), 10000)
 
     def _set_price_buttons_enabled(self, enabled: bool) -> None:
         self.process_price_btn.setEnabled(enabled)
         self.validate_price_btn.setEnabled(enabled)
         self.catalog_btn.setEnabled(enabled)
         self.collections_list.setEnabled(enabled)
+        self.priced_catalog_btn.setEnabled(enabled)
+        self.model_combo.setEnabled(enabled)
+        self.price_pdf_combo.setEnabled(enabled)
+        self.catalog_pdf_combo.setEnabled(enabled)
+        self.brand_page.setEnabled(enabled or self._is_priced_catalog())
+        self.brand_back_btn.setEnabled(enabled)
+        self.refresh_collections_btn.setEnabled(enabled)
+        self.v1_panel.set_busy(not enabled)
+        self._set_upload_buttons_enabled(enabled)
 
     def _set_upload_buttons_enabled(self, enabled: bool) -> None:
+        self.site_upload_mode.setEnabled(enabled and not self._using_image_only_source())
+        self.remove_prices_check.setEnabled(enabled)
+        self.v1_panel.remove_prices_check.setEnabled(enabled)
+        self.preview_clean_images_btn.setEnabled(enabled and self.remove_prices_check.isChecked() and self._prepared_image_product_file() is not None)
         self.upload_products_btn.setEnabled(enabled)
         self.upload_images_btn.setEnabled(enabled)
+        if enabled and (self._is_priced_catalog() or self._is_replacing_images()):
+            self._refresh_upload_files()
 
     def _log(self, message: str) -> None:
         self.log.append(message)
+        self.v1_panel.details.append(message)
+
+    def closeEvent(self, event) -> None:
+        if self.thread is not None and self.thread.isRunning():
+            QMessageBox.information(self, "Processamento em andamento", "Aguarde o processamento terminar antes de fechar o cadastrador.")
+            event.ignore()
+            return
+        super().closeEvent(event)
 
 
 def main() -> int:

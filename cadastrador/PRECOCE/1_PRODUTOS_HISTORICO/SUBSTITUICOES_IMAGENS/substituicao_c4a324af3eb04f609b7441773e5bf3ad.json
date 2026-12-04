@@ -1,0 +1,21 @@
+{
+  "product_id": "dca404a1-f1dd-4a0d-a2c0-cd70b87135cf",
+  "codigo": "M2VT 6600",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_c62336e26795bc3a_1.jpg",
+      "sha256": "5285c5a728d46c9bc0024a42f4ee8a44a3e923633025cac87363c830054d6590"
+    }
+  ],
+  "new_images": [
+    "substituicao_c4a324af3eb04f609b7441773e5bf3ad_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_590ec1bcb5c842133c4f482cc24bd41e_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c4a324af3eb04f609b7441773e5bf3ad_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:49.586262+00:00"
+}

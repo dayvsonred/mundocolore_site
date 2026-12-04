@@ -1,0 +1,21 @@
+{
+  "product_id": "a5606f8c-9612-457f-803d-28e88620823b",
+  "codigo": "M2CJ 6596",
+  "images": [
+    {
+      "file": "a5606f8c-9612-457f-803d-28e88620823b_1.jpg",
+      "sha256": "70fdaf95d1739cb478cc97dd783db3b938ba3ec411bb52ed59fd8dfbad8c89bc"
+    }
+  ],
+  "new_images": [
+    "substituicao_1a83e7206f05b21133f2bcd8510ae1a4_1.jpg"
+  ],
+  "previous_images": [
+    "a5606f8c-9612-457f-803d-28e88620823b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1a83e7206f05b21133f2bcd8510ae1a4_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:48:43.383224+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "e36e8d2f-7e04-48c8-835c-cc720d71d04d",
+  "codigo": "LVT 6637",
+  "images": [
+    {
+      "file": "e36e8d2f-7e04-48c8-835c-cc720d71d04d_1.jpg",
+      "sha256": "a2013dd16501789aaf2c45cd7fafa1625a987af78a0f0b0014d6d493f1cde5df"
+    }
+  ],
+  "new_images": [
+    "substituicao_f5f152933df66cfb0bf72f2875dddc10_1.jpg"
+  ],
+  "previous_images": [
+    "e36e8d2f-7e04-48c8-835c-cc720d71d04d_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_f5f152933df66cfb0bf72f2875dddc10_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:54.079215+00:00"
+}

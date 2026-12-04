@@ -1,0 +1,21 @@
+{
+  "product_id": "0619b495-111f-4ced-9d4e-9a7734601c3c",
+  "codigo": "LCJ 6630",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_ba76a723a615a5c3_1.jpg",
+      "sha256": "8847953f0f9e3c6942ccaa1d1e12ec67604343d97f902bc6a2978dcf39287480"
+    }
+  ],
+  "new_images": [
+    "substituicao_51fd1610e0a21c78576c94e423a44aa0_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_0a7c92e412e6e650d0d238734c7ab9c9_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_51fd1610e0a21c78576c94e423a44aa0_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:51:17.519090+00:00"
+}

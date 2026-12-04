@@ -1,0 +1,21 @@
+{
+  "product_id": "82b70149-d650-48af-8668-ceb86cc89708",
+  "codigo": "M2CJ 6595",
+  "images": [
+    {
+      "file": "82b70149-d650-48af-8668-ceb86cc89708_1.jpg",
+      "sha256": "9a94c07b9eb40e6b3b80ae061fabc9f29a7a78fa242b46443cd7e02a2e8f5866"
+    }
+  ],
+  "new_images": [
+    "substituicao_79e15aa9557d04d0938e5f0cb29ef2c0_1.jpg"
+  ],
+  "previous_images": [
+    "82b70149-d650-48af-8668-ceb86cc89708_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_79e15aa9557d04d0938e5f0cb29ef2c0_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:50:10.221772+00:00"
+}

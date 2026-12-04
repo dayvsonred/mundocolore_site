@@ -1,0 +1,21 @@
+{
+  "product_id": "9e8442ab-711b-4821-b77c-b5c03ccfc7e1",
+  "codigo": "MVT 6517",
+  "images": [
+    {
+      "file": "9e8442ab-711b-4821-b77c-b5c03ccfc7e1_1.jpg",
+      "sha256": "936143347f4c9d36a34cfde27d72c11b5b93735477879426fe6df54b63b42947"
+    }
+  ],
+  "new_images": [
+    "substituicao_a513756f82bf74a9baa9abd26a9c98ac_1.jpg"
+  ],
+  "previous_images": [
+    "9e8442ab-711b-4821-b77c-b5c03ccfc7e1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_a513756f82bf74a9baa9abd26a9c98ac_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:33.405457+00:00"
+}

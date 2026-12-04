@@ -1,0 +1,21 @@
+{
+  "product_id": "d75f1494-ff5b-438f-b4ca-1c1153c8e399",
+  "codigo": "M2CJ 6585",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_045458787e5b4cbf_1.jpg",
+      "sha256": "e9cf3bc3913842af8c183e47f11c0d1cf046a02c0d3c18c6e640dea28d6d864c"
+    }
+  ],
+  "new_images": [
+    "substituicao_6fc5b51d1c02db18c8efb53b56d00d53_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_02cbf3bca6c75dad4c965a8dbdba1451_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6fc5b51d1c02db18c8efb53b56d00d53_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:48.840280+00:00"
+}

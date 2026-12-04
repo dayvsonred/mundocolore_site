@@ -1,0 +1,21 @@
+{
+  "product_id": "f5cdd857-fdb4-471a-9e66-3864fc335448",
+  "codigo": "BVT 6507",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_65d25949db18f4a2_1.jpg",
+      "sha256": "7393f4631979909757b6a8e346d2189b8997472e8641d5c5cf9f27db96b028a3"
+    }
+  ],
+  "new_images": [
+    "substituicao_15dccf51c179f35425b274b874080608_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_2abeb7cd2e738abd3904c620ab842810_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_15dccf51c179f35425b274b874080608_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:39.687401+00:00"
+}

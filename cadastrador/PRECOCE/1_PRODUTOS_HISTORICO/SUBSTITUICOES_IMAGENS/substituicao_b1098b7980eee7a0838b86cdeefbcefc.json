@@ -1,0 +1,21 @@
+{
+  "product_id": "639a6edc-74c9-4bbd-9f84-15e7ed52910d",
+  "codigo": "MVT 6537",
+  "images": [
+    {
+      "file": "639a6edc-74c9-4bbd-9f84-15e7ed52910d_1.jpg",
+      "sha256": "5a73b51290316754aa191099f1754a566822afce86ea143de0e49604a524d7ef"
+    }
+  ],
+  "new_images": [
+    "substituicao_b1098b7980eee7a0838b86cdeefbcefc_1.jpg"
+  ],
+  "previous_images": [
+    "639a6edc-74c9-4bbd-9f84-15e7ed52910d_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_b1098b7980eee7a0838b86cdeefbcefc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:48:35.746184+00:00"
+}

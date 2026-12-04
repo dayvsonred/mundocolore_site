@@ -1,0 +1,21 @@
+{
+  "product_id": "6c943946-957f-4f7d-981b-a28333f71a1f",
+  "codigo": "M2VT 6590",
+  "images": [
+    {
+      "file": "6c943946-957f-4f7d-981b-a28333f71a1f_1.jpg",
+      "sha256": "7d91bbadcc6263c4ce8f2c565e1d720cbf36075f53a52d832e7c728007584bb1"
+    }
+  ],
+  "new_images": [
+    "substituicao_aaccdf61c8fb21fd1e2d9de694f40661_1.jpg"
+  ],
+  "previous_images": [
+    "6c943946-957f-4f7d-981b-a28333f71a1f_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_aaccdf61c8fb21fd1e2d9de694f40661_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:10.960589+00:00"
+}

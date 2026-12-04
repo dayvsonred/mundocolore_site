@@ -1,0 +1,21 @@
+{
+  "product_id": "539eb9e4-a9dd-420d-9a63-127865731dcf",
+  "codigo": "LJQ 6632",
+  "images": [
+    {
+      "file": "539eb9e4-a9dd-420d-9a63-127865731dcf_1.jpg",
+      "sha256": "9123c3b893b3a279a9a91fde858cda773f7a25f6f903f8063ea87b1c06c57b3c"
+    }
+  ],
+  "new_images": [
+    "substituicao_6c2816374d10ad6993f0e7043df9afb5_1.jpg"
+  ],
+  "previous_images": [
+    "539eb9e4-a9dd-420d-9a63-127865731dcf_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6c2816374d10ad6993f0e7043df9afb5_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:46:51.482275+00:00"
+}

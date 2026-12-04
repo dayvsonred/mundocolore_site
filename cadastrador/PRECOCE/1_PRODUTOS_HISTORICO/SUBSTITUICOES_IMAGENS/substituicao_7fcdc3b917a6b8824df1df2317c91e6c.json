@@ -1,0 +1,21 @@
+{
+  "product_id": "27fb9c9c-07fc-40b7-9343-318788728feb",
+  "codigo": "M2VT 6610",
+  "images": [
+    {
+      "file": "27fb9c9c-07fc-40b7-9343-318788728feb_1.jpg",
+      "sha256": "b75a1a123d8fea4956048828b1b8832448c259049baaabdbe9e3ef532d141e35"
+    }
+  ],
+  "new_images": [
+    "substituicao_7fcdc3b917a6b8824df1df2317c91e6c_1.jpg"
+  ],
+  "previous_images": [
+    "27fb9c9c-07fc-40b7-9343-318788728feb_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_7fcdc3b917a6b8824df1df2317c91e6c_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:49:12.542376+00:00"
+}

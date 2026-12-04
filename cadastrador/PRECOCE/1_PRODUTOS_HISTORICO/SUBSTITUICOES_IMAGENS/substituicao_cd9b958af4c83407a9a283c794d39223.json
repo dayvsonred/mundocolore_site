@@ -1,0 +1,21 @@
+{
+  "product_id": "5a1539ed-2b23-41ee-87f5-fdd6d73185b1",
+  "codigo": "M2CJ 6593",
+  "images": [
+    {
+      "file": "5a1539ed-2b23-41ee-87f5-fdd6d73185b1_1.jpg",
+      "sha256": "83a063eddc50c6b5fcbd55af165e1fca8b076929ce7f228d9177478edbae13c9"
+    }
+  ],
+  "new_images": [
+    "substituicao_cd9b958af4c83407a9a283c794d39223_1.jpg"
+  ],
+  "previous_images": [
+    "5a1539ed-2b23-41ee-87f5-fdd6d73185b1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_cd9b958af4c83407a9a283c794d39223_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:21.220110+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "422a8943-d3b2-4cd1-ba86-b7f56bfea288",
+  "codigo": "M2CJ 6592",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_6a688aec4dc71f1f_1.jpg",
+      "sha256": "1aca77ef0c0557390f7c4e1ba48f38195408d223fe397c3ab1649c326277e716"
+    }
+  ],
+  "new_images": [
+    "substituicao_2ae6d60120ba7edcfddef4a9f60aed25_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_4cd7551e2bb1600c7d13de5817938b18_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_2ae6d60120ba7edcfddef4a9f60aed25_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:51:18.193065+00:00"
+}

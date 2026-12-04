@@ -1,0 +1,21 @@
+{
+  "product_id": "73d98151-36d1-4e70-8e95-06c7c27e5c69",
+  "codigo": "MVT 6570",
+  "images": [
+    {
+      "file": "73d98151-36d1-4e70-8e95-06c7c27e5c69_1.jpg",
+      "sha256": "c7859ea8a15c959c8efa628cb696a8384f3df6fb10e53ef92804a67b725d5b53"
+    }
+  ],
+  "new_images": [
+    "substituicao_b66ea5c8385eaa137234a47a0c8e2522_1.jpg"
+  ],
+  "previous_images": [
+    "73d98151-36d1-4e70-8e95-06c7c27e5c69_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_b66ea5c8385eaa137234a47a0c8e2522_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:15.064045+00:00"
+}

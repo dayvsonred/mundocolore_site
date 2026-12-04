@@ -1,0 +1,21 @@
+{
+  "product_id": "44533862-3a7c-44e1-b672-5e299232e90d",
+  "codigo": "BVT 6512",
+  "images": [
+    {
+      "file": "44533862-3a7c-44e1-b672-5e299232e90d_1.jpg",
+      "sha256": "a4794e14c7e729c84f47212a985ce0213b225f648906d99a672867893823c8a9"
+    }
+  ],
+  "new_images": [
+    "substituicao_d15067b92d7ffdc9c33c889e093c3301_1.jpg"
+  ],
+  "previous_images": [
+    "44533862-3a7c-44e1-b672-5e299232e90d_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_d15067b92d7ffdc9c33c889e093c3301_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:28.197400+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "486740f7-55f5-4814-90bb-56a2f6ef30db",
+  "codigo": "LJQ 6644",
+  "images": [
+    {
+      "file": "486740f7-55f5-4814-90bb-56a2f6ef30db_1.jpg",
+      "sha256": "3556e392825784f24b5f975dc3b497411575f7caa3e0409241240bb776ce1e3c"
+    }
+  ],
+  "new_images": [
+    "substituicao_bf16dd5d03f010284e78208d321e8683_1.jpg"
+  ],
+  "previous_images": [
+    "486740f7-55f5-4814-90bb-56a2f6ef30db_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_bf16dd5d03f010284e78208d321e8683_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:51.942258+00:00"
+}

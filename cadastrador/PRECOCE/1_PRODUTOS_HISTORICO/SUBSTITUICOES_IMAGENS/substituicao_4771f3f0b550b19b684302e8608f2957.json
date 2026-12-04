@@ -1,0 +1,21 @@
+{
+  "product_id": "bff7ec01-0992-40c2-9882-5e5ac1901652",
+  "codigo": "MCO 6668",
+  "images": [
+    {
+      "file": "bff7ec01-0992-40c2-9882-5e5ac1901652_1.jpg",
+      "sha256": "ce2274bd414aacec00ed74ed462d48a3ce974d1aadbe19de03bba6107102a620"
+    }
+  ],
+  "new_images": [
+    "substituicao_4771f3f0b550b19b684302e8608f2957_1.jpg"
+  ],
+  "previous_images": [
+    "bff7ec01-0992-40c2-9882-5e5ac1901652_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_4771f3f0b550b19b684302e8608f2957_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:41:16.925980+00:00"
+}

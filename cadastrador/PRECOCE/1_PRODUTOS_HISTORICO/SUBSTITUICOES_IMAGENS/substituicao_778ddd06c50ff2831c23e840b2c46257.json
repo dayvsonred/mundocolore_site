@@ -1,0 +1,21 @@
+{
+  "product_id": "27bf158b-be82-4a87-84e7-9392bf010f42",
+  "codigo": "BMC 6515",
+  "images": [
+    {
+      "file": "27bf158b-be82-4a87-84e7-9392bf010f42_1.jpg",
+      "sha256": "001e63a26adbaa418706cef6ddb3604f46a3e114e7117bb6096479dcba961399"
+    }
+  ],
+  "new_images": [
+    "substituicao_778ddd06c50ff2831c23e840b2c46257_1.jpg"
+  ],
+  "previous_images": [
+    "27bf158b-be82-4a87-84e7-9392bf010f42_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_778ddd06c50ff2831c23e840b2c46257_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:49:15.356860+00:00"
+}

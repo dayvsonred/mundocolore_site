@@ -1,0 +1,21 @@
+{
+  "product_id": "0d27deae-c838-4fff-9786-95d86a8cc4bb",
+  "codigo": "MCJ 6522",
+  "images": [
+    {
+      "file": "0d27deae-c838-4fff-9786-95d86a8cc4bb_1.jpg",
+      "sha256": "909d3cbf3dfe8c99806455c8a76fd877656e6f40a14baa5f8fc0882138c79b97"
+    }
+  ],
+  "new_images": [
+    "substituicao_04bee496b8f98f996e4424493a435182_1.jpg"
+  ],
+  "previous_images": [
+    "0d27deae-c838-4fff-9786-95d86a8cc4bb_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_04bee496b8f98f996e4424493a435182_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:14.000231+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "a3c4da5c-018f-46ab-aef2-6dc150620295",
+  "codigo": "MVT 6534",
+  "images": [
+    {
+      "file": "a3c4da5c-018f-46ab-aef2-6dc150620295_1.jpg",
+      "sha256": "c50096b9d37c99101116ae74f8274982889be6f7fb415b4939048c6116047b63"
+    }
+  ],
+  "new_images": [
+    "substituicao_c4f046627cfa201ed8c7a0d459c8a303_1.jpg"
+  ],
+  "previous_images": [
+    "a3c4da5c-018f-46ab-aef2-6dc150620295_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c4f046627cfa201ed8c7a0d459c8a303_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:49:07.579224+00:00"
+}

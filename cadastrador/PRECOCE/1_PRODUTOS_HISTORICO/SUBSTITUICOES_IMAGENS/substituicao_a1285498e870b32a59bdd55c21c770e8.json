@@ -1,0 +1,21 @@
+{
+  "product_id": "d1a8163c-d55d-4a6b-9ff3-e76b965de5e3",
+  "codigo": "M2CJ 6582",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_7292d1c4d4718e22_1.jpg",
+      "sha256": "e956d2ced9e6893124df4cbe98889049b0a67c60ea8bf1d8c96aa08b2f987a85"
+    }
+  ],
+  "new_images": [
+    "substituicao_a1285498e870b32a59bdd55c21c770e8_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_cad7be3d89c22e9400365331730b5160_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_a1285498e870b32a59bdd55c21c770e8_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:16.433687+00:00"
+}

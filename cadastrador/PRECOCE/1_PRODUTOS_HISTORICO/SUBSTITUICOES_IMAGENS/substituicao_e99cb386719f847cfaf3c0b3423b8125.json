@@ -1,0 +1,28 @@
+{
+  "product_id": "d5cf4b25-10cc-4024-ac95-cd492febe5d6",
+  "codigo": "MCJ 6622",
+  "images": [
+    {
+      "file": "d5cf4b25-10cc-4024-ac95-cd492febe5d6_1.jpg",
+      "sha256": "99c9a8d5d15d544f8da74da8e55b9f70770a0408317807aa514d8e650a54de05"
+    },
+    {
+      "file": "d5cf4b25-10cc-4024-ac95-cd492febe5d6_2.jpg",
+      "sha256": "3f94041f86aa67db4ff6bfd7d7d6ed282b8b032f9d4fa16911efbceeedae7104"
+    }
+  ],
+  "new_images": [
+    "substituicao_e99cb386719f847cfaf3c0b3423b8125_1.jpg",
+    "substituicao_e99cb386719f847cfaf3c0b3423b8125_2.jpg"
+  ],
+  "previous_images": [
+    "d5cf4b25-10cc-4024-ac95-cd492febe5d6_1.jpg",
+    "d5cf4b25-10cc-4024-ac95-cd492febe5d6_2.jpg"
+  ],
+  "uploaded": [
+    "substituicao_e99cb386719f847cfaf3c0b3423b8125_1.jpg",
+    "substituicao_e99cb386719f847cfaf3c0b3423b8125_2.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:46:19.101810+00:00"
+}

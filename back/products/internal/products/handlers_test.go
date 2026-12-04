@@ -2,9 +2,110 @@ package products
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/aws/aws-lambda-go/events"
 )
+
+func TestReplaceProductImagesArchivesOldFilesAndKeepsProductData(t *testing.T) {
+	product := Product{
+		ID: "existing", Price: 190, CostPrice: 97.4, Stock: 12, IsActive: true,
+		S3Prefix: "PRECOCE/2026/verao/", Image: "https://images/old.jpg", ImageURL: "https://images/old.jpg",
+		Images:    []string{"old.jpg", "new.jpg", "new2.jpg"},
+		ImageKeys: []string{"PRECOCE/2026/verao/old.jpg", "PRECOCE/2026/verao/new.jpg", "PRECOCE/2026/verao/new2.jpg"},
+		ImageURLs: []string{"https://images/old.jpg", "https://images/new.jpg", "https://images/new2.jpg"},
+	}
+	updated, err := replaceProductImages(product, []string{"new.jpg", "new2.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(updated.Images) != "[new.jpg new2.jpg]" || updated.Image != "https://images/new.jpg" || updated.ImageURL != updated.Image {
+		t.Fatalf("wrong visible images: %+v", updated)
+	}
+	if len(updated.ArchivedImages) != 1 || updated.ArchivedImages[0].Name != "old.jpg" || updated.ArchivedImages[0].IsActive || updated.ArchivedImages[0].ArchivedAt == "" {
+		t.Fatalf("old file not archived: %+v", updated.ArchivedImages)
+	}
+	if updated.ArchivedImages[0].Key != "PRECOCE/2026/verao/old.jpg" || updated.ArchivedImages[0].URL != "https://images/old.jpg" {
+		t.Fatalf("lost archived file location: %+v", updated.ArchivedImages)
+	}
+	if updated.ID != product.ID || updated.Price != product.Price || updated.CostPrice != product.CostPrice || updated.Stock != product.Stock || updated.IsActive != product.IsActive {
+		t.Fatal("image replacement modified product data")
+	}
+	again, err := replaceProductImages(updated, []string{"new.jpg", "new2.jpg"})
+	if err != nil || len(again.ArchivedImages) != 1 {
+		t.Fatalf("repeated activation duplicated archive: %v, %+v", err, again.ArchivedImages)
+	}
+	public, err := json.Marshal(sanitizeProductForCustomer(updated))
+	if err != nil || strings.Contains(string(public), "old.jpg") || strings.Contains(string(public), "archived_images") {
+		t.Fatalf("customer response exposes inactive image: %s, %v", public, err)
+	}
+}
+
+func TestReplaceProductImagesRequiresEveryNewFileBeforeChangingReferences(t *testing.T) {
+	product := Product{Images: []string{"old.jpg", "new.jpg"}, Image: "old.jpg"}
+	_, err := replaceProductImages(product, []string{"new.jpg", "missing.jpg"})
+	if err == nil || product.Image != "old.jpg" || fmt.Sprint(product.Images) != "[old.jpg new.jpg]" || len(product.ArchivedImages) != 0 {
+		t.Fatalf("incomplete upload changed original product: %+v, %v", product, err)
+	}
+	if _, err := replaceProductImages(product, nil); err == nil {
+		t.Fatal("must not allow a product with no displayed images")
+	}
+}
+
+func TestReplaceProductImagesPreservesHistoryAndCanReactivateUploadedVersion(t *testing.T) {
+	product := Product{
+		S3Prefix: "brand/", Images: []string{"current.jpg", "restored.jpg"},
+		ArchivedImages: []ArchivedProductImage{{Name: "older.jpg", Key: "brand/older.jpg", ArchivedAt: "2025-01-01"}, {Name: "restored.jpg", Key: "brand/restored.jpg"}},
+	}
+	updated, err := replaceProductImages(product, []string{"restored.jpg"})
+	if err != nil || len(updated.ArchivedImages) != 2 {
+		t.Fatalf("unexpected history: %+v, %v", updated.ArchivedImages, err)
+	}
+	if updated.ArchivedImages[0].Name != "older.jpg" || updated.ArchivedImages[0].ArchivedAt != "2025-01-01" || updated.ArchivedImages[1].Name != "current.jpg" {
+		t.Fatalf("historical images were lost or active image stayed archived: %+v", updated.ArchivedImages)
+	}
+	if updated.IsActive {
+		t.Fatal("replacing images must not reactivate an inactive product")
+	}
+}
+
+func TestManageImageRequestAcceptsReplacementWithoutChangingLegacyPrimaryRequest(t *testing.T) {
+	req, err := parseManageProductImageRequest(events.APIGatewayProxyRequest{Body: `{"archive_previous":true,"image_names":["new.jpg","new2.jpg"]}`})
+	if err != nil || !req.ArchivePrevious || len(req.ImageNames) != 2 {
+		t.Fatalf("invalid replacement request: %+v, %v", req, err)
+	}
+	legacy, err := parseManageProductImageRequest(events.APIGatewayProxyRequest{Body: `{"image_name":"new.jpg"}`})
+	if err != nil || legacy.ArchivePrevious || manageProductImageTarget(legacy) != "new.jpg" {
+		t.Fatalf("legacy site request changed: %+v, %v", legacy, err)
+	}
+}
+
+func TestPrecoceImportPreservesSecondaryCodeAndComposition(t *testing.T) {
+	productFile := `[{"produto_id":"BCJ 6505","codigo_b":"P.BB.F.CJ.00002","composicao":"100% ALGODAO","preco_custo":97.40,"size":["P","M","G","GG"]}]`
+	body := fmt.Sprintf(`{"file_name":"precoce.json","content_base64":"%s","brand":"PRECOCE","year":"2026","collection":"VERAO"}`, base64.StdEncoding.EncodeToString([]byte(productFile)))
+	_, products, err := parseImportProductsFileRequest(body)
+	if err != nil || len(products) != 1 {
+		t.Fatalf("parse Precoce import: %v, products %d", err, len(products))
+	}
+	if products[0].ProductID != "BCJ 6505" || products[0].CodigoB != "P.BB.F.CJ.00002" || products[0].Composicao != "100% ALGODAO" {
+		t.Fatalf("lost catalog fields: %+v", products[0])
+	}
+	stored := Product{ProductID: products[0].ProductID, CodigoB: products[0].CodigoB, Composicao: products[0].Composicao}
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]interface{}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded["codigo_b"] != "P.BB.F.CJ.00002" || decoded["composicao"] != "100% ALGODAO" {
+		t.Fatalf("metadata missing from product response: %s", raw)
+	}
+}
 
 func TestParseImportProductsFileRequestAcceptsTextSizes(t *testing.T) {
 	productFile := `[

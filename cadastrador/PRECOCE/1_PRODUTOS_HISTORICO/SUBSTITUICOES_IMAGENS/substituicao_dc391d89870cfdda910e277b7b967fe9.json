@@ -1,0 +1,21 @@
+{
+  "product_id": "f9490ceb-a83e-4fe7-9cab-f581359e7613",
+  "codigo": "M2CJ 6615",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_fc8253dd3e1b8ecf_1.jpg",
+      "sha256": "74f06dc9e87b8eb1de4d575b6c9600689885f5dc47adc5e55c6fd99da435f103"
+    }
+  ],
+  "new_images": [
+    "substituicao_dc391d89870cfdda910e277b7b967fe9_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_2d8f7ca64ea407099ef8466d4abb44fa_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_dc391d89870cfdda910e277b7b967fe9_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:11.979041+00:00"
+}

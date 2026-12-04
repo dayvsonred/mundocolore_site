@@ -1,0 +1,21 @@
+{
+  "product_id": "4be1a00b-e69e-4592-8745-24f5ea4384b4",
+  "codigo": "MVT 6674",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_acc63bfc54bf6f04_1.jpg",
+      "sha256": "44a5372ccc3acc7d5d2a076c549970a60fbc2891e2d306be0e653c29c8128c34"
+    }
+  ],
+  "new_images": [
+    "substituicao_5edc87d77b9219eefc44af9894aeab1e_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_bb09459bd60c260d27ff7feeeff1b3be_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_5edc87d77b9219eefc44af9894aeab1e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:51:55.231808+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "efbd7cac-22e6-45a1-84d4-2620c67c8524",
+  "codigo": "LVT 6639",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_005ab67dd493dd70_1.jpg",
+      "sha256": "19c2cf68e996b67a30f012cabf6ba0406feda2b34cfe4847c0f2d5629c5da875"
+    }
+  ],
+  "new_images": [
+    "substituicao_e79c0275379070470f08232473a761a8_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_fdbd8c2f973efe7b7679f7eab1fd79ec_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_e79c0275379070470f08232473a761a8_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:51:21.768947+00:00"
+}

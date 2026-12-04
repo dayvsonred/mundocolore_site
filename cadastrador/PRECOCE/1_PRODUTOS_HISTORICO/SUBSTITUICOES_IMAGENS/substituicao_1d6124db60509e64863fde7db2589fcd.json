@@ -1,0 +1,21 @@
+{
+  "product_id": "8c01a677-f59c-4ce1-a405-e677d6ab6045",
+  "codigo": "LCJ 6631",
+  "images": [
+    {
+      "file": "8c01a677-f59c-4ce1-a405-e677d6ab6045_1.jpg",
+      "sha256": "d2cd09f0e1256ecbcc77dc458a821ee9d8eeb8437632add267c7990a7712e6ba"
+    }
+  ],
+  "new_images": [
+    "substituicao_1d6124db60509e64863fde7db2589fcd_1.jpg"
+  ],
+  "previous_images": [
+    "8c01a677-f59c-4ce1-a405-e677d6ab6045_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1d6124db60509e64863fde7db2589fcd_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:41:19.518980+00:00"
+}

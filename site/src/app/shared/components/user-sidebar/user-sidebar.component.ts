@@ -17,6 +17,7 @@ interface MenuItem {
 export class UserSidebarComponent implements OnInit {
   @Input() activeRoute: string = '';
   isAdmin = false;
+  mobileMenuOpen = false;
 
   private readonly adminMenuItems: MenuItem[] = [
     { label: 'Lista usuarios', route: '/minha-conta/lista-usuarios', icon: 'people' },
@@ -76,6 +77,14 @@ export class UserSidebarComponent implements OnInit {
     return [...this.baseMenuItems, ...this.adminMenuItems];
   }
 
+  get activeMenuItem(): MenuItem {
+    return this.menuItems.find((item) => this.isActive(item.route)) || this.baseMenuItems[0];
+  }
+
+  toggleMobileMenu(): void {
+    this.mobileMenuOpen = !this.mobileMenuOpen;
+  }
+
   isActive(route: string): boolean {
     if (route === '/minha-conta') {
       return this.activeRoute === route;
@@ -85,6 +94,7 @@ export class UserSidebarComponent implements OnInit {
   }
 
   navigateTo(route: string): void {
+    this.mobileMenuOpen = false;
     this.router.navigate([route]);
   }
 

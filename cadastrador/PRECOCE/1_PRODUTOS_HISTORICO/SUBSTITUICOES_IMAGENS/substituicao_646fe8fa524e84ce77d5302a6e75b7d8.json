@@ -1,0 +1,21 @@
+{
+  "product_id": "f0178db8-ed70-4d86-905b-db92b7e6aab8",
+  "codigo": "MCJ 6535",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_41ecca95b2b114cd_1.jpg",
+      "sha256": "edd7a8cf573a2e7b95cb63d78c619169f8fc7abe0ab4cb9c7fdd3efef8114205"
+    }
+  ],
+  "new_images": [
+    "substituicao_646fe8fa524e84ce77d5302a6e75b7d8_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_614910593c6d8dcd6eede65f052c7115_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_646fe8fa524e84ce77d5302a6e75b7d8_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:38.587246+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "10eb2cf2-d7a9-4f09-a83c-b4a1be2ccbbc",
+  "codigo": "M2CJ 6586",
+  "images": [
+    {
+      "file": "10eb2cf2-d7a9-4f09-a83c-b4a1be2ccbbc_1.jpg",
+      "sha256": "7fa7af7e13d83315a9c1ec1f970b94e189f0a46409bcd172ebfef1c0cdf49171"
+    }
+  ],
+  "new_images": [
+    "substituicao_fc13f0fbe7543f2017d573ef9584ac53_1.jpg"
+  ],
+  "previous_images": [
+    "10eb2cf2-d7a9-4f09-a83c-b4a1be2ccbbc_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_fc13f0fbe7543f2017d573ef9584ac53_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:43:02.956465+00:00"
+}

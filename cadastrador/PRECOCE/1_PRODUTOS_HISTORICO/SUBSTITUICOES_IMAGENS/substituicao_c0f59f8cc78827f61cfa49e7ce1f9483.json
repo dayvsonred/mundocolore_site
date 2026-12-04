@@ -1,0 +1,21 @@
+{
+  "product_id": "76c15236-1d11-4e8d-8b37-5b3ff3ba959b",
+  "codigo": "M2VT 6608",
+  "images": [
+    {
+      "file": "76c15236-1d11-4e8d-8b37-5b3ff3ba959b_1.jpg",
+      "sha256": "1643841c2df267c6d2b7e3b81c3f49bce3e3d44dd052072dd325fcacc6c8d38d"
+    }
+  ],
+  "new_images": [
+    "substituicao_c0f59f8cc78827f61cfa49e7ce1f9483_1.jpg"
+  ],
+  "previous_images": [
+    "76c15236-1d11-4e8d-8b37-5b3ff3ba959b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c0f59f8cc78827f61cfa49e7ce1f9483_1.jpg"
+  ],
+  "phase": "activating",
+  "updated_at": "2026-10-29T02:48:45.743444+00:00"
+}

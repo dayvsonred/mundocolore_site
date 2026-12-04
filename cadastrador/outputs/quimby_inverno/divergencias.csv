@@ -1,0 +1,4 @@
+﻿codigo;pagina_pdf;tipo;detalhe;valores_observados;acao
+35278;26;SEM_PRECO;Preço ausente no bloco do produto. Preços dos quatro grupos mantidos vazios.;;Consultar a tabela comercial do fornecedor.
+35295;28;SEM_TAMANHOS;Dois preços visíveis e nenhum grupo de tamanhos no bloco. Associação não realizada.;"R$ 109,90; R$ 134,90";Confirmar os grupos de tamanhos com o fornecedor.
+35411;40;TAMANHO_FORA_PADRAO;Tamanho ÚNICO não pertence a P-M-G-GG, 1-2-3, 4-6-8 ou 10-12-14-16. Quatro grupos mantidos vazios.;"ÚNICO; R$ 44,90";Tratar o acessório separadamente dos quatro grupos de roupas.

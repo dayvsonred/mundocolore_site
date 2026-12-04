@@ -1,0 +1,21 @@
+{
+  "product_id": "a0c155b6-2f53-452a-9ee7-f5267f0a848f",
+  "codigo": "MCJ 6531",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_63da0365cc1ada89_1.jpg",
+      "sha256": "af495c8bb5cbaff0ae46d81f6d756fe9604cd72a0c267c8f8af18fe56fb7ff27"
+    }
+  ],
+  "new_images": [
+    "substituicao_31347bf73ae676dd93636998fdda747e_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_da0d35c464ae0e91ed290ebda4b15b88_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_31347bf73ae676dd93636998fdda747e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:09.336748+00:00"
+}

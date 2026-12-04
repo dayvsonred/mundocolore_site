@@ -1,0 +1,21 @@
+{
+  "product_id": "277e48fa-13c3-4fa4-9cc3-c1f1875f8267",
+  "codigo": "BCO 6650",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_3fcd2e4e8e31bd61_1.jpg",
+      "sha256": "764795277850f52c5fbd9cd6d6959c504713c17722cee8c699c4f5922e4a1edf"
+    }
+  ],
+  "new_images": [
+    "substituicao_1208fbb18cbaf2b97d7ef448b97646a1_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_f5da7a82366605aa97f849c98d53c144_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1208fbb18cbaf2b97d7ef448b97646a1_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:27.492754+00:00"
+}

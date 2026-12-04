@@ -1,0 +1,21 @@
+{
+  "product_id": "8b472d9a-f585-4020-b4a2-87bc6dc28057",
+  "codigo": "M2VT 6604",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_88a4edcbab7029dc_1.jpg",
+      "sha256": "af2daa1700f69457a3fc0fd2086238cacab72b938880074c030727891d84da78"
+    }
+  ],
+  "new_images": [
+    "substituicao_e4867e193cecf7dce1553e2430e962c3_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_ffb84bb06dc2c6675fbe0be80a6781bd_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_e4867e193cecf7dce1553e2430e962c3_1.jpg"
+  ],
+  "phase": "activating",
+  "updated_at": "2026-10-29T12:54:03.839013+00:00"
+}

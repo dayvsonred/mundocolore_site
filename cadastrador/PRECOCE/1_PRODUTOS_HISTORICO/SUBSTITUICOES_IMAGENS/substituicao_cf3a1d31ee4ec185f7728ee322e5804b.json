@@ -1,0 +1,21 @@
+{
+  "product_id": "80486166-1697-47b4-b777-14eed70d8884",
+  "codigo": "BCO 6651",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_e4fe828b1be2e64e_1.jpg",
+      "sha256": "46d7227396522d5bf865dd516963b1f53c2365652dfec596b7c1f4947e2e133d"
+    }
+  ],
+  "new_images": [
+    "substituicao_cf3a1d31ee4ec185f7728ee322e5804b_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_80357030992693fa50e0ec97e0d62f6b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_cf3a1d31ee4ec185f7728ee322e5804b_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:28.503823+00:00"
+}

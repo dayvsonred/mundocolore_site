@@ -1,0 +1,21 @@
+{
+  "product_id": "82c45dca-8e9d-4c45-b4ce-774333895f74",
+  "codigo": "MCO 6672",
+  "images": [
+    {
+      "file": "82c45dca-8e9d-4c45-b4ce-774333895f74_1.jpg",
+      "sha256": "604e42eccfec7656facb9f9f16223dc2a81b3b7c10a70b5656c41cfa8847cfcd"
+    }
+  ],
+  "new_images": [
+    "substituicao_1dbd19a94932b8b26a8d496c3fd67675_1.jpg"
+  ],
+  "previous_images": [
+    "82c45dca-8e9d-4c45-b4ce-774333895f74_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1dbd19a94932b8b26a8d496c3fd67675_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:49:59.669106+00:00"
+}

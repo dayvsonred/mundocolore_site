@@ -1,0 +1,21 @@
+{
+  "product_id": "e69b5ceb-5440-4703-822d-300fa991a23c",
+  "codigo": "BCJ 6505",
+  "images": [
+    {
+      "file": "e69b5ceb-5440-4703-822d-300fa991a23c_1.jpg",
+      "sha256": "f239bcee2c3d9f1ad5986248c8071b9de6cee7a6353e98c57675f5d41b52c849"
+    }
+  ],
+  "new_images": [
+    "substituicao_b8bc49c4f14237e28e09581a82b942f8_1.jpg"
+  ],
+  "previous_images": [
+    "e69b5ceb-5440-4703-822d-300fa991a23c_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_b8bc49c4f14237e28e09581a82b942f8_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:09.219759+00:00"
+}

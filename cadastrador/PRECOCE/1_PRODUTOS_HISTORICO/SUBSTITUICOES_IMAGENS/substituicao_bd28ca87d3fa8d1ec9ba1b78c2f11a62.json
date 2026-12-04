@@ -1,0 +1,21 @@
+{
+  "product_id": "7cdc7232-da9e-4c67-8db5-ceb724c091bd",
+  "codigo": "MVT 6576",
+  "images": [
+    {
+      "file": "7cdc7232-da9e-4c67-8db5-ceb724c091bd_1.jpg",
+      "sha256": "845fcdf8166a035dded031d6d6021c6a31a2a632cbe1cf55e9a9549ea84901d0"
+    }
+  ],
+  "new_images": [
+    "substituicao_bd28ca87d3fa8d1ec9ba1b78c2f11a62_1.jpg"
+  ],
+  "previous_images": [
+    "7cdc7232-da9e-4c67-8db5-ceb724c091bd_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_bd28ca87d3fa8d1ec9ba1b78c2f11a62_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:43:44.899917+00:00"
+}

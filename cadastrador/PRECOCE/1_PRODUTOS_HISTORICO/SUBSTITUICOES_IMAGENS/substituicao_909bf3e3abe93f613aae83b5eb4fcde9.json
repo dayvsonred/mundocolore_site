@@ -1,0 +1,21 @@
+{
+  "product_id": "207d219a-0757-47c4-aa74-40d400389834",
+  "codigo": "BVT 6508",
+  "images": [
+    {
+      "file": "207d219a-0757-47c4-aa74-40d400389834_1.jpg",
+      "sha256": "cefcf5a554c96641cf599cf0e9e50c034e03fa973bc90c70d6c08f5e418ec4f2"
+    }
+  ],
+  "new_images": [
+    "substituicao_909bf3e3abe93f613aae83b5eb4fcde9_1.jpg"
+  ],
+  "previous_images": [
+    "207d219a-0757-47c4-aa74-40d400389834_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_909bf3e3abe93f613aae83b5eb4fcde9_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:11.319913+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "0b1dfe2b-1c8f-490a-ab35-e58b6c57be62",
+  "codigo": "M2VT 6613",
+  "images": [
+    {
+      "file": "0b1dfe2b-1c8f-490a-ab35-e58b6c57be62_1.jpg",
+      "sha256": "5ba8fad7e1b1ba7080d59e9822615a5bb187a976389ec4bfd752ee3fc48d8bb0"
+    }
+  ],
+  "new_images": [
+    "substituicao_fbfeb2f39a74751a2498403cba1f62dd_1.jpg"
+  ],
+  "previous_images": [
+    "0b1dfe2b-1c8f-490a-ab35-e58b6c57be62_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_fbfeb2f39a74751a2498403cba1f62dd_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:43:07.662075+00:00"
+}

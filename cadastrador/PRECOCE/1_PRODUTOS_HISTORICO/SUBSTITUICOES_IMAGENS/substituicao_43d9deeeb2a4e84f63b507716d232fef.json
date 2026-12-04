@@ -1,0 +1,21 @@
+{
+  "product_id": "f95adaca-6919-42fd-9400-e7d2f74a8299",
+  "codigo": "M2VT 6605",
+  "images": [
+    {
+      "file": "f95adaca-6919-42fd-9400-e7d2f74a8299_1.jpg",
+      "sha256": "6832e267300870be49e08bcca67ae99d3cbd6d05c72cd5858a1db8ef7c699502"
+    }
+  ],
+  "new_images": [
+    "substituicao_43d9deeeb2a4e84f63b507716d232fef_1.jpg"
+  ],
+  "previous_images": [
+    "f95adaca-6919-42fd-9400-e7d2f74a8299_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_43d9deeeb2a4e84f63b507716d232fef_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:43:53.586518+00:00"
+}

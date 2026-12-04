@@ -1,0 +1,21 @@
+{
+  "product_id": "1e2e0ff4-a784-4eef-a5a1-5b2fbb9154c8",
+  "codigo": "BVT 6503",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_f37c1be83bcba93a_1.jpg",
+      "sha256": "690f6add81b00c2a41a8135d7799edc46b7aea2430768a9216c2a518620446bf"
+    }
+  ],
+  "new_images": [
+    "substituicao_1b0fd3ba936597f0a2c47537e5c92a9e_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_766d791ff64b018e9b9d83079fbe1062_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1b0fd3ba936597f0a2c47537e5c92a9e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:20.451092+00:00"
+}

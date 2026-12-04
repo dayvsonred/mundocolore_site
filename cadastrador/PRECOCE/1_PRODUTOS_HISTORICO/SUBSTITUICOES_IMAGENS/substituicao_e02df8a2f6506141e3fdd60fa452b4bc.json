@@ -1,0 +1,21 @@
+{
+  "product_id": "71ede23f-a8cc-4338-b091-86b8a0a57d56",
+  "codigo": "MVT 6568",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_37ce56346c6e6194_1.jpg",
+      "sha256": "22b234a290f97d75be9db1cddf0e221cd1d13e5ffcc3728908df3567462e14a6"
+    }
+  ],
+  "new_images": [
+    "substituicao_e02df8a2f6506141e3fdd60fa452b4bc_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_af1111091d057bca71b7771776e7fd09_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_e02df8a2f6506141e3fdd60fa452b4bc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:54:03.559402+00:00"
+}

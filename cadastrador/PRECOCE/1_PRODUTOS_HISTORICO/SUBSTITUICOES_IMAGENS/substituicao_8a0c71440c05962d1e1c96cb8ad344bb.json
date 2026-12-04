@@ -1,0 +1,21 @@
+{
+  "product_id": "533a0bc4-1334-4eb0-9089-6d6617857dbd",
+  "codigo": "MVT 6573",
+  "images": [
+    {
+      "file": "533a0bc4-1334-4eb0-9089-6d6617857dbd_1.jpg",
+      "sha256": "f2f5f761409e55c3024abf3807f83f2d4242e10f740f4724a7ea1bb3bff276b7"
+    }
+  ],
+  "new_images": [
+    "substituicao_8a0c71440c05962d1e1c96cb8ad344bb_1.jpg"
+  ],
+  "previous_images": [
+    "533a0bc4-1334-4eb0-9089-6d6617857dbd_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8a0c71440c05962d1e1c96cb8ad344bb_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:48:24.708351+00:00"
+}

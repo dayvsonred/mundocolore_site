@@ -1,0 +1,21 @@
+{
+  "product_id": "db23699d-891f-49e7-8cec-69e6af538d8b",
+  "codigo": "BCO 6648",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_e6c1ad506cb05358_1.jpg",
+      "sha256": "3e5305c37296b37586b7c68b21d677eba94a0857626b9b98565515fcc72ba5db"
+    }
+  ],
+  "new_images": [
+    "substituicao_c5226ba17260f3623b9e5c5aa3f9d854_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_e85610ed7b5841cee9a13a41c24f3928_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c5226ba17260f3623b9e5c5aa3f9d854_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:05.719983+00:00"
+}

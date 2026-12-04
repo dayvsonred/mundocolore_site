@@ -1,0 +1,21 @@
+{
+  "product_id": "276caffa-e06b-4bb4-b4a2-2c6d71526b51",
+  "codigo": "MVT 6562",
+  "images": [
+    {
+      "file": "276caffa-e06b-4bb4-b4a2-2c6d71526b51_1.jpg",
+      "sha256": "e30fffbd55de4173afd98ce8e178786b4c06f33a50e2d57d52b4ac8920463c2f"
+    }
+  ],
+  "new_images": [
+    "substituicao_765116e12809c7645ac1b3180769f0d0_1.jpg"
+  ],
+  "previous_images": [
+    "276caffa-e06b-4bb4-b4a2-2c6d71526b51_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_765116e12809c7645ac1b3180769f0d0_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:16.663768+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "d2218f9a-c672-4dbe-8985-830dd4e53de5",
+  "codigo": "MVT 6550",
+  "images": [
+    {
+      "file": "d2218f9a-c672-4dbe-8985-830dd4e53de5_1.jpg",
+      "sha256": "da58679dbc50b1d9d69ce10256bf894b1ed7e59fd2b87523c541653e0b320886"
+    }
+  ],
+  "new_images": [
+    "substituicao_deae0ef9492537466954ffb8db81f49e_1.jpg"
+  ],
+  "previous_images": [
+    "d2218f9a-c672-4dbe-8985-830dd4e53de5_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_deae0ef9492537466954ffb8db81f49e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:44:33.006306+00:00"
+}

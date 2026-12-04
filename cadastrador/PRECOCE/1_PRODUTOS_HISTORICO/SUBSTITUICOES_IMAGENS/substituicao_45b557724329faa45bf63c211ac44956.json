@@ -1,0 +1,21 @@
+{
+  "product_id": "becbe8e5-fa4d-46c6-85e5-5bb2d9f384c2",
+  "codigo": "MCO 6671",
+  "images": [
+    {
+      "file": "becbe8e5-fa4d-46c6-85e5-5bb2d9f384c2_1.jpg",
+      "sha256": "202d326d96d92923cc5c639535e24bd6c5e72f75c5615bc168148696287c7af6"
+    }
+  ],
+  "new_images": [
+    "substituicao_45b557724329faa45bf63c211ac44956_1.jpg"
+  ],
+  "previous_images": [
+    "becbe8e5-fa4d-46c6-85e5-5bb2d9f384c2_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_45b557724329faa45bf63c211ac44956_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:53.760650+00:00"
+}

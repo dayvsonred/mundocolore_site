@@ -1,0 +1,21 @@
+{
+  "product_id": "b8b4b2f7-dc3e-4d88-a085-03216ea20b66",
+  "codigo": "MVT 6519",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_1cada8bb52a4c8b5_1.jpg",
+      "sha256": "546206fb95dfd6ac7a984049f9e245d6017316daa2fdc6a7c85d5cccbcd6f69a"
+    }
+  ],
+  "new_images": [
+    "substituicao_eff492a5d8a372b463a527ede46a1148_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_811192dac3ec52761aaff86c78774c81_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_eff492a5d8a372b463a527ede46a1148_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:39.041249+00:00"
+}

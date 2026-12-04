@@ -1,5 +1,21 @@
 # Deploy integrado: DynamoDB, Lambdas Go e frontend
 
+## Abrir com dois cliques no Windows
+
+Na pasta `back`, de dois cliques em **Publicar atualizacoes.bat**. O arquivo
+executa `deploy_lambdas.py` a partir da pasta correta, usa o Python instalado
+(inclusive o ambiente do cadastrador) e mantem a janela aberta com o resultado.
+Go, Terraform, AWS CLI e demais pre-requisitos continuam sendo os mesmos.
+
+O BAT executa o fluxo completo do script: publica os componentes pendentes,
+incluindo DynamoDB e frontend quando houver versoes locais novas. Ele nao
+limita o deploy somente a lambda `products`.
+
+Para simulacoes ou filtros avancados, os argumentos do script tambem sao
+aceitos pelo BAT, por exemplo `"Publicar atualizacoes.bat" --dry-run --lambda products`.
+
+## Etapas
+
 O script `deploy_lambdas.py` executa os componentes pendentes nesta ordem:
 
 1. Terraform do DynamoDB.

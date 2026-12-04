@@ -1,0 +1,35 @@
+{
+  "product_id": "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf",
+  "codigo": "MCJ 6621",
+  "images": [
+    {
+      "file": "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_1.jpg",
+      "sha256": "ea4fa73714fb060f249cf86a5d9534a3fe404b1f2f9d0e3331c5c1ba9c64d3b5"
+    },
+    {
+      "file": "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_2.jpg",
+      "sha256": "2176448acd84b7a1e81107a8b48d1bb000349aa79e3b3696868a6280c236d116"
+    },
+    {
+      "file": "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_3.jpg",
+      "sha256": "9bd753064cc018f9ab333ab00bf1386bc29b83aa49970da766eb2f6ff46eb406"
+    }
+  ],
+  "new_images": [
+    "substituicao_db15690585b07a8342cce7a1488ac910_1.jpg",
+    "substituicao_db15690585b07a8342cce7a1488ac910_2.jpg",
+    "substituicao_db15690585b07a8342cce7a1488ac910_3.jpg"
+  ],
+  "previous_images": [
+    "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_1.jpg",
+    "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_2.jpg",
+    "74c6e51e-b984-4e37-a7d8-8dbe9f8df0bf_3.jpg"
+  ],
+  "uploaded": [
+    "substituicao_db15690585b07a8342cce7a1488ac910_1.jpg",
+    "substituicao_db15690585b07a8342cce7a1488ac910_2.jpg",
+    "substituicao_db15690585b07a8342cce7a1488ac910_3.jpg"
+  ],
+  "phase": "uploading",
+  "updated_at": "2026-10-29T02:46:40.694734+00:00"
+}

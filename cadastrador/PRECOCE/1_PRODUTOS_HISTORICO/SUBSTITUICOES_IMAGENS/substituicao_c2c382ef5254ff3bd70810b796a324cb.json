@@ -1,0 +1,21 @@
+{
+  "product_id": "9c8d6a5f-8301-4ca8-b29f-def47f3b69de",
+  "codigo": "M2VT 6603",
+  "images": [
+    {
+      "file": "9c8d6a5f-8301-4ca8-b29f-def47f3b69de_1.jpg",
+      "sha256": "cc5da75d771c3f1cc62829b3109458854a1f0d4e01fc20dff6605647d3fc9d22"
+    }
+  ],
+  "new_images": [
+    "substituicao_c2c382ef5254ff3bd70810b796a324cb_1.jpg"
+  ],
+  "previous_images": [
+    "9c8d6a5f-8301-4ca8-b29f-def47f3b69de_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c2c382ef5254ff3bd70810b796a324cb_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:45:19.999685+00:00"
+}

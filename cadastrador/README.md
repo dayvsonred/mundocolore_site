@@ -4,7 +4,7 @@ Aplicacao local em Python/PySide6 para preparar produtos do site `mundocoloresto
 
 ## Como instalar
 
-No terminal, dentro da pasta `cadastrador`:
+No terminal, dentro da pasta `cadastrador\APP`:
 
 ```powershell
 python -m venv .venv
@@ -18,9 +18,29 @@ Para OCR de PDFs escaneados, tambem e necessario instalar:
 
 ## Como abrir
 
+De dois cliques em **Abrir Cadastrador.bat**, nesta pasta. O aplicativo usa o ambiente Python ja instalado em `APP\.venv` e abre sem precisar digitar comandos.
+
+Alternativa, no terminal dentro de `APP`:
+
 ```powershell
 .\.venv\Scripts\python cadastrador_app.py
 ```
+
+## Modelos da Precoce
+
+Ao selecionar **PRECOCE**, escolha:
+
+- **default**: tabela de precos e produtos, seguida de um PDF com as imagens.
+- **V1 - imagem com preco e codigo e descrição**: um unico PDF com fotos, CODIGO,
+  CODIGO B, TAMANHO, DESCRICAO e PREÇO CUSTO.
+
+No V1, escolha a colecao e clique em **Selecionar PDF…** para abrir o catalogo
+de qualquer pasta. Use **Ler produtos** e depois **Extrair imagens**, ou **Ler tudo**
+para fazer as duas etapas juntas. A tela mostra progresso, resumo e uma tabela
+para conferencia. Confira a planilha antes de usar os botoes de envio ao site.
+Paginas ilustrativas sao ignoradas e registros incompletos ficam separados para revisao.
+
+Veja requisitos de OCR, arquivos gerados e detalhes em [APP/README.md](APP/README.md).
 
 ## Fluxo implementado
 

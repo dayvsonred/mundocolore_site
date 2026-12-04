@@ -1,0 +1,21 @@
+{
+  "product_id": "e7cd4c80-c7de-4246-8218-63a92d671b39",
+  "codigo": "BCS 6500",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_432e04e98e6cf921_1.jpg",
+      "sha256": "8802b72717c82b7e2e02e4f10db03949eecde7c57e5e2eb3307cb8bd3fa65ee6"
+    }
+  ],
+  "new_images": [
+    "substituicao_8805b5266feecbd0c26b1bebd046f7a8_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_fe42158511c47d5a16e18aa7e1ef76df_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8805b5266feecbd0c26b1bebd046f7a8_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:44.207066+00:00"
+}

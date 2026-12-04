@@ -1,0 +1,21 @@
+{
+  "product_id": "4beb12bc-7c30-432b-98d5-902fb51f4bc2",
+  "codigo": "M2CJ 6583",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_5342f7a4796449e8_1.jpg",
+      "sha256": "c6e401aa43c9c266294aebe40c1a380b8271aac2aa936d9a3c05acd109019808"
+    }
+  ],
+  "new_images": [
+    "substituicao_1c8a2b545358dca7675f2d9bc422c0cd_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_86dcfcaeb8321dfbda4465a4485a9d9e_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_1c8a2b545358dca7675f2d9bc422c0cd_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:03.139082+00:00"
+}

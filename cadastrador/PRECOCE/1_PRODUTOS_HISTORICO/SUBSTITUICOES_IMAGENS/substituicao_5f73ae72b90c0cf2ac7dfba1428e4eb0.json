@@ -1,0 +1,21 @@
+{
+  "product_id": "729fc9df-7f88-4e92-806f-8350c7d9eda6",
+  "codigo": "M2CJ 6577",
+  "images": [
+    {
+      "file": "729fc9df-7f88-4e92-806f-8350c7d9eda6_1.jpg",
+      "sha256": "c2cc40b274cc79bce1ce0abd83dd8a37e0b22a0a7a7547bc65507a094a2486a1"
+    }
+  ],
+  "new_images": [
+    "substituicao_5f73ae72b90c0cf2ac7dfba1428e4eb0_1.jpg"
+  ],
+  "previous_images": [
+    "729fc9df-7f88-4e92-806f-8350c7d9eda6_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_5f73ae72b90c0cf2ac7dfba1428e4eb0_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:46:44.948739+00:00"
+}

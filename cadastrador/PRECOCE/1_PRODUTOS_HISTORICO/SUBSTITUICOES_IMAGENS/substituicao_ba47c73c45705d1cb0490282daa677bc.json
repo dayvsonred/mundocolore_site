@@ -1,0 +1,21 @@
+{
+  "product_id": "f2039be3-e42e-4d85-9c8b-81a8fb9e76c4",
+  "codigo": "M2VT 6601",
+  "images": [
+    {
+      "file": "f2039be3-e42e-4d85-9c8b-81a8fb9e76c4_1.jpg",
+      "sha256": "1ed7c440f3b3e788aa6d14f23821ffabe7a80ea85dddfb9b0aa15ca2e01859cf"
+    }
+  ],
+  "new_images": [
+    "substituicao_ba47c73c45705d1cb0490282daa677bc_1.jpg"
+  ],
+  "previous_images": [
+    "f2039be3-e42e-4d85-9c8b-81a8fb9e76c4_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_ba47c73c45705d1cb0490282daa677bc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:40.579511+00:00"
+}

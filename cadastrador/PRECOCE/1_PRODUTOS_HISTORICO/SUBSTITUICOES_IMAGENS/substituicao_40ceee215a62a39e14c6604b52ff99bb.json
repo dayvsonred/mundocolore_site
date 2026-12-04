@@ -1,0 +1,21 @@
+{
+  "product_id": "1ccb884e-8cbb-4ee5-9f1e-b1f3574f6a46",
+  "codigo": "LVT 6635",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_8848a160359509e8_1.jpg",
+      "sha256": "33d269141fb19eb76fe92fe2e9c731d9331f65df004e2fc3e3a0c06c219d5aa3"
+    }
+  ],
+  "new_images": [
+    "substituicao_40ceee215a62a39e14c6604b52ff99bb_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_40c7db9e5d2fed0457e8555b7ba0f7fb_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_40ceee215a62a39e14c6604b52ff99bb_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:21.179765+00:00"
+}

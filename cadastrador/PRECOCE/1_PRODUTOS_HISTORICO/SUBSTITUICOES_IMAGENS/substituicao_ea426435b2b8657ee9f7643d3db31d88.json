@@ -1,0 +1,21 @@
+{
+  "product_id": "c289cd8b-5a95-4194-9a83-c05305d6abd0",
+  "codigo": "M2CJ 6612",
+  "images": [
+    {
+      "file": "c289cd8b-5a95-4194-9a83-c05305d6abd0_1.jpg",
+      "sha256": "23386de51487d942f6091cd1817dda7c076176d7cfa4b5488cdfc32033a77ae7"
+    }
+  ],
+  "new_images": [
+    "substituicao_ea426435b2b8657ee9f7643d3db31d88_1.jpg"
+  ],
+  "previous_images": [
+    "c289cd8b-5a95-4194-9a83-c05305d6abd0_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_ea426435b2b8657ee9f7643d3db31d88_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:19.399979+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "a2111ce5-b321-47de-9b47-c2438b0c129d",
+  "codigo": "MVT 6533",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_615742e13ea6e9d8_1.jpg",
+      "sha256": "2b2f8220a712d715719eeb4a7c9ab71eea47b78459808aa29ff180bf1abe42e7"
+    }
+  ],
+  "new_images": [
+    "substituicao_d0a0536ff96335f9a0cddd9510e90040_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_378b9102a10bc0851ab9bb5cbd632988_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_d0a0536ff96335f9a0cddd9510e90040_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:02.330920+00:00"
+}

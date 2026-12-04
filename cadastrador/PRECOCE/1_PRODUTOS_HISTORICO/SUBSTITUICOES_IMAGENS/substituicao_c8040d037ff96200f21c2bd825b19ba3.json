@@ -1,0 +1,21 @@
+{
+  "product_id": "225dc2e9-0481-41bd-b4bd-508ecacee215",
+  "codigo": "M2CJ 6618",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_7e50ae7e695d3b12_1.jpg",
+      "sha256": "749e5bce893b8bc4ef3c511ee12c2ccde336e5fcaf057aec96b7143c214cd31a"
+    }
+  ],
+  "new_images": [
+    "substituicao_c8040d037ff96200f21c2bd825b19ba3_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_5ef7a1cc03a0986ba68821b12c39afd1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c8040d037ff96200f21c2bd825b19ba3_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:51:29.016663+00:00"
+}

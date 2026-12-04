@@ -1,0 +1,21 @@
+{
+  "product_id": "8f769876-47ba-466b-bec8-a122d6fc7ed9",
+  "codigo": "BVT 6510",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_d3c1c4b6c40f7429_1.jpg",
+      "sha256": "46dcede2c812321d1a5a86efe1af5b489b5aa6d31d80ca2d353b96591ee70089"
+    }
+  ],
+  "new_images": [
+    "substituicao_f85c6111ab160303a7456b5a9470e885_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_e87ba13952a1f042183138fbf490aa23_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_f85c6111ab160303a7456b5a9470e885_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:59.904231+00:00"
+}

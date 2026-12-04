@@ -1,0 +1,21 @@
+{
+  "product_id": "09ded413-06cb-42e4-9c72-0b5a8f162d38",
+  "codigo": "MCJ 6542",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_b72fa974b108a526_1.jpg",
+      "sha256": "25c561972077fd72bad211b1db3f8c39060992e181e5619c2ba5d6b9347ee4c7"
+    }
+  ],
+  "new_images": [
+    "substituicao_3b2c2a0d449932dfbb1db4a6f6ed475f_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_9bbebf0437a019f7d5ff45c9337b0c2f_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_3b2c2a0d449932dfbb1db4a6f6ed475f_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:02.352518+00:00"
+}

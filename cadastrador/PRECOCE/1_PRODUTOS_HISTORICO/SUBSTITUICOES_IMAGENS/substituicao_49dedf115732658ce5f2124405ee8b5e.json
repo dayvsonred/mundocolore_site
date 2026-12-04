@@ -1,0 +1,21 @@
+{
+  "product_id": "1aa9937c-1048-49f0-aeb4-6b4099c759ae",
+  "codigo": "M2CS 6591",
+  "images": [
+    {
+      "file": "1aa9937c-1048-49f0-aeb4-6b4099c759ae_1.jpg",
+      "sha256": "1f419fd7e50c947681141c56f8d15eaa5c5af04a558c6064bccb1fe213efbccd"
+    }
+  ],
+  "new_images": [
+    "substituicao_49dedf115732658ce5f2124405ee8b5e_1.jpg"
+  ],
+  "previous_images": [
+    "1aa9937c-1048-49f0-aeb4-6b4099c759ae_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_49dedf115732658ce5f2124405ee8b5e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:48:04.709372+00:00"
+}

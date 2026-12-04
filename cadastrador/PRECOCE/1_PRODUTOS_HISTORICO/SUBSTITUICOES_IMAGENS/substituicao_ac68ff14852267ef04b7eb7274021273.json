@@ -1,0 +1,21 @@
+{
+  "product_id": "adc6cf0d-d31b-4af9-8df0-a7bc10dcddf8",
+  "codigo": "MVT 6552",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_140735033c0a2321_1.jpg",
+      "sha256": "77191e73338950d552d55bb4adacdd3cec1ec0818f51bf4cbbd2f8ae98a486e1"
+    }
+  ],
+  "new_images": [
+    "substituicao_ac68ff14852267ef04b7eb7274021273_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_5277568a6f85b4eda2061f67086fc9f1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_ac68ff14852267ef04b7eb7274021273_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:37.506320+00:00"
+}

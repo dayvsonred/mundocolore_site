@@ -1,0 +1,21 @@
+{
+  "product_id": "0d19c7e4-e40f-42b6-8881-a3f386104d3a",
+  "codigo": "M2CJ 6581",
+  "images": [
+    {
+      "file": "0d19c7e4-e40f-42b6-8881-a3f386104d3a_1.jpg",
+      "sha256": "22590de5f2e2fec3b5748d2ccb90f7f2c3c71decabfbbb07720ed210224ec63c"
+    }
+  ],
+  "new_images": [
+    "substituicao_8317976fc8db7f8f2c51ad6f96eb3657_1.jpg"
+  ],
+  "previous_images": [
+    "0d19c7e4-e40f-42b6-8881-a3f386104d3a_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8317976fc8db7f8f2c51ad6f96eb3657_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:47:54.742986+00:00"
+}

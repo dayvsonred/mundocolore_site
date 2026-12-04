@@ -1,0 +1,52 @@
+﻿QUIMBY INVERNO - LISTA COM QUATRO GRUPOS FIXOS
+Fonte: QUIMBY INVERNO.pdf, 132 páginas. Índice na página 128.
+SHA-256: 8139defd0880eb8fafd9540610112d1d6d69aab6d6ee166f5028af5b76f61d0a
+
+ESTRUTURA DA ABA PRODUTOS
+Grupo 1: P-M-G-GG (inclui parciais como P-M-G ou P-M).
+Grupo 2: 1-2-3 (inclui parciais como 1-2).
+Grupo 3: 4-6-8 (inclui parciais como 4-6).
+Grupo 4: 10-12-14-16 (inclui parciais como 10-12-14).
+Cada grupo tem uma coluna de tamanhos e uma de preço, sempre na mesma posição.
+O tamanho mostrado é exatamente o grupo encontrado, sem completar itens.
+Ausência de grupo: tamanho e preço vazios, nunca zero.
+Os preços de cima para baixo correspondem aos grupos da esquerda para a direita.
+A associação é feita antes de colocar os pares nas quatro posições fixas.
+Não há deslocamento do preço quando um grupo fixo não está presente.
+A aba Preços por tamanho mantém uma linha por grupo encontrado, com o número
+do grupo fixo (1 a 4). Os produtos sem grupo válido têm uma linha sem grupo.
+No JSON, todos os produtos possuem quatro posições, com nulos nas ausentes.
+
+EXEMPLOS VALIDADOS
+34942: grupo 1 vazio; grupo 2: 1-2-3, R$ 24,90;
+grupo 3: 4-6-8, R$ 29,90; grupo 4: 10-12-14-16, R$ 37,90.
+35336: grupos 1 e 2 vazios; grupo 3: 4-6-8, R$ 64,90;
+grupo 4: 10-12-14, R$ 79,90. Não foi acrescentado o tamanho 16.
+35289: grupo 1: P-M-G, R$ 44,90; grupo 2: 1-2-3, R$ 49,90;
+grupos 3 e 4 vazios. Não foi acrescentado o tamanho GG.
+35315: grupo 1: P-M-G-GG, R$ 64,90; outros grupos vazios.
+34945: ocorrências equivalentes das páginas 123 e 125 consolidadas.
+
+RESULTADO E EXCEÇÕES
+144 produtos únicos localizados, 154 ocorrências. Cobertura do índice: 100%.
+141 produtos completos dentro dos quatro grupos permitidos.
+35278, página 26: tamanhos nos grupos 3 e 4, sem preços no PDF.
+35295, página 28: preços R$ 109,90 e R$ 134,90, sem tamanhos no PDF.
+Todos os preços de grupos desse produto permanecem vazios.
+35411, página 40: bolsa de tamanho ÚNICO e preço R$ 44,90.
+Como ÚNICO não pertence aos quatro grupos permitidos, as quatro posições
+ficaram vazias. Tamanho e preço originais estão em Divergências e no JSON.
+Os três produtos foram preservados, sem converter ÚNICO em outro tamanho.
+303 grupos válidos com tamanho, 301 com preço.
+Nenhum conflito entre as ocorrências repetidas.
+
+VERIFICAÇÃO
+Os blocos das 154 ocorrências foram conferidos visualmente na extração original.
+Todas as associações de preços foram novamente comparadas ao texto extraído,
+antes e depois da realocação para as quatro faixas.
+Foram validados grupos parciais, posições ausentes e dados fora do padrão.
+127 rodapés confirmam numeração física igual à impressa; onde o rodapé não
+é numérico, a correspondência foi inferida por esse padrão.
+CSV: UTF-8 com BOM, ponto e vírgula, decimal com vírgula.
+Excel e JSON: preços numéricos, campos ausentes vazios/nulos.
+Não é necessário instalar ou executar programa para usar os arquivos.

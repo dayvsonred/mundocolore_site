@@ -65,52 +65,63 @@ type CollectionCoupon struct {
 }
 
 type Product struct {
-	ID               string   `json:"id" dynamodbav:"id"`
-	EntityType       string   `json:"entity_type" dynamodbav:"entity_type"`
-	UUID             string   `json:"UUID,omitempty" dynamodbav:"uuid,omitempty"`
-	Number           int      `json:"Number,omitempty" dynamodbav:"number,omitempty"`
-	ProductID        string   `json:"produto_id" dynamodbav:"product_id"`
-	Name             string   `json:"name" dynamodbav:"name"`
-	Description      string   `json:"description" dynamodbav:"description"`
-	Price            float64  `json:"price" dynamodbav:"price"`
-	CostPrice        float64  `json:"cost_price,omitempty" dynamodbav:"cost_price"`
-	CostPriceRaw     string   `json:"preco_custo,omitempty" dynamodbav:"cost_price_raw,omitempty"`
-	SpreadPercent    float64  `json:"spread_percent,omitempty" dynamodbav:"spread_percent"`
-	SpreadIsDefault  bool     `json:"spread_is_default,omitempty" dynamodbav:"spread_is_default"`
-	Category         string   `json:"category" dynamodbav:"category"`
-	Type             string   `json:"type" dynamodbav:"type"`
-	TypeKey          string   `json:"type_key,omitempty" dynamodbav:"type_key,omitempty"`
-	Brand            string   `json:"brand" dynamodbav:"brand"`
-	BrandKey         string   `json:"brand_key" dynamodbav:"brand_key"`
-	Collection       string   `json:"collection" dynamodbav:"collection"`
-	CollectionSlug   string   `json:"collection_slug" dynamodbav:"collection_slug"`
-	Year             string   `json:"year" dynamodbav:"year"`
-	CollectionKey    string   `json:"collection_key" dynamodbav:"collection_key"`
-	ReleaseDate      string   `json:"release_date,omitempty" dynamodbav:"release_date,omitempty"`
-	FinalizationDate string   `json:"finalization_date,omitempty" dynamodbav:"finalization_date,omitempty"`
-	DisplayStartAt   string   `json:"display_start_at,omitempty" dynamodbav:"display_start_at,omitempty"`
-	DisplayEndAt     string   `json:"display_end_at,omitempty" dynamodbav:"display_end_at,omitempty"`
-	HideFromCatalog  bool     `json:"hidden_from_catalog" dynamodbav:"hidden_from_catalog"`
-	Size             []string `json:"size" dynamodbav:"size"`
-	AgeGroup         string   `json:"ageGroup,omitempty" dynamodbav:"age_group,omitempty"`
-	SizeOriginal     string   `json:"tamanho_original,omitempty" dynamodbav:"size_original,omitempty"`
-	SizeStart        int      `json:"tamanho_inicio,omitempty" dynamodbav:"size_start,omitempty"`
-	SizeEnd          int      `json:"tamanho_fim,omitempty" dynamodbav:"size_end,omitempty"`
-	SizesArray       []int    `json:"tamanhos_array,omitempty" dynamodbav:"sizes_array,omitempty"`
-	Colors           []string `json:"cores,omitempty" dynamodbav:"colors,omitempty"`
-	Image            string   `json:"image,omitempty" dynamodbav:"image,omitempty"`
-	ImageURL         string   `json:"image_url,omitempty" dynamodbav:"image_url,omitempty"`
-	Images           []string `json:"images,omitempty" dynamodbav:"images,omitempty"`
-	ImageURLs        []string `json:"image_urls,omitempty" dynamodbav:"image_urls,omitempty"`
-	ImageBucket      string   `json:"image_bucket,omitempty" dynamodbav:"image_bucket,omitempty"`
-	ImageKeys        []string `json:"image_keys,omitempty" dynamodbav:"image_keys,omitempty"`
-	S3Prefix         string   `json:"s3_prefix" dynamodbav:"s3_prefix"`
-	Stock            int      `json:"stock" dynamodbav:"stock"`
-	IsActive         bool     `json:"is_active" dynamodbav:"is_active"`
-	IsNew            bool     `json:"isNew" dynamodbav:"is_new"`
-	IsPromotion      bool     `json:"isPromotion" dynamodbav:"is_promotion"`
-	CreatedAt        string   `json:"created_at" dynamodbav:"created_at"`
-	UpdatedAt        string   `json:"updated_at" dynamodbav:"updated_at"`
+	ID               string                 `json:"id" dynamodbav:"id"`
+	EntityType       string                 `json:"entity_type" dynamodbav:"entity_type"`
+	UUID             string                 `json:"UUID,omitempty" dynamodbav:"uuid,omitempty"`
+	Number           int                    `json:"Number,omitempty" dynamodbav:"number,omitempty"`
+	ProductID        string                 `json:"produto_id" dynamodbav:"product_id"`
+	CodigoB          string                 `json:"codigo_b,omitempty" dynamodbav:"codigo_b,omitempty"`
+	Composicao       string                 `json:"composicao,omitempty" dynamodbav:"composicao,omitempty"`
+	Name             string                 `json:"name" dynamodbav:"name"`
+	Description      string                 `json:"description" dynamodbav:"description"`
+	Price            float64                `json:"price" dynamodbav:"price"`
+	CostPrice        float64                `json:"cost_price,omitempty" dynamodbav:"cost_price"`
+	CostPriceRaw     string                 `json:"preco_custo,omitempty" dynamodbav:"cost_price_raw,omitempty"`
+	SpreadPercent    float64                `json:"spread_percent,omitempty" dynamodbav:"spread_percent"`
+	SpreadIsDefault  bool                   `json:"spread_is_default,omitempty" dynamodbav:"spread_is_default"`
+	Category         string                 `json:"category" dynamodbav:"category"`
+	Type             string                 `json:"type" dynamodbav:"type"`
+	TypeKey          string                 `json:"type_key,omitempty" dynamodbav:"type_key,omitempty"`
+	Brand            string                 `json:"brand" dynamodbav:"brand"`
+	BrandKey         string                 `json:"brand_key" dynamodbav:"brand_key"`
+	Collection       string                 `json:"collection" dynamodbav:"collection"`
+	CollectionSlug   string                 `json:"collection_slug" dynamodbav:"collection_slug"`
+	Year             string                 `json:"year" dynamodbav:"year"`
+	CollectionKey    string                 `json:"collection_key" dynamodbav:"collection_key"`
+	ReleaseDate      string                 `json:"release_date,omitempty" dynamodbav:"release_date,omitempty"`
+	FinalizationDate string                 `json:"finalization_date,omitempty" dynamodbav:"finalization_date,omitempty"`
+	DisplayStartAt   string                 `json:"display_start_at,omitempty" dynamodbav:"display_start_at,omitempty"`
+	DisplayEndAt     string                 `json:"display_end_at,omitempty" dynamodbav:"display_end_at,omitempty"`
+	HideFromCatalog  bool                   `json:"hidden_from_catalog" dynamodbav:"hidden_from_catalog"`
+	Size             []string               `json:"size" dynamodbav:"size"`
+	AgeGroup         string                 `json:"ageGroup,omitempty" dynamodbav:"age_group,omitempty"`
+	SizeOriginal     string                 `json:"tamanho_original,omitempty" dynamodbav:"size_original,omitempty"`
+	SizeStart        int                    `json:"tamanho_inicio,omitempty" dynamodbav:"size_start,omitempty"`
+	SizeEnd          int                    `json:"tamanho_fim,omitempty" dynamodbav:"size_end,omitempty"`
+	SizesArray       []int                  `json:"tamanhos_array,omitempty" dynamodbav:"sizes_array,omitempty"`
+	Colors           []string               `json:"cores,omitempty" dynamodbav:"colors,omitempty"`
+	Image            string                 `json:"image,omitempty" dynamodbav:"image,omitempty"`
+	ImageURL         string                 `json:"image_url,omitempty" dynamodbav:"image_url,omitempty"`
+	Images           []string               `json:"images,omitempty" dynamodbav:"images,omitempty"`
+	ImageURLs        []string               `json:"image_urls,omitempty" dynamodbav:"image_urls,omitempty"`
+	ImageBucket      string                 `json:"image_bucket,omitempty" dynamodbav:"image_bucket,omitempty"`
+	ImageKeys        []string               `json:"image_keys,omitempty" dynamodbav:"image_keys,omitempty"`
+	ArchivedImages   []ArchivedProductImage `json:"archived_images,omitempty" dynamodbav:"archived_images,omitempty"`
+	S3Prefix         string                 `json:"s3_prefix" dynamodbav:"s3_prefix"`
+	Stock            int                    `json:"stock" dynamodbav:"stock"`
+	IsActive         bool                   `json:"is_active" dynamodbav:"is_active"`
+	IsNew            bool                   `json:"isNew" dynamodbav:"is_new"`
+	IsPromotion      bool                   `json:"isPromotion" dynamodbav:"is_promotion"`
+	CreatedAt        string                 `json:"created_at" dynamodbav:"created_at"`
+	UpdatedAt        string                 `json:"updated_at" dynamodbav:"updated_at"`
+}
+
+type ArchivedProductImage struct {
+	Name       string `json:"name" dynamodbav:"name"`
+	Key        string `json:"key" dynamodbav:"key"`
+	URL        string `json:"url" dynamodbav:"url"`
+	IsActive   bool   `json:"is_active" dynamodbav:"is_active"`
+	ArchivedAt string `json:"archived_at" dynamodbav:"archived_at"`
 }
 
 type CreateBrandRequest struct {
@@ -160,6 +171,8 @@ type CreateProductRequest struct {
 	Number           int           `json:"Number"`
 	NomeTabela       string        `json:"nome_tabela"`
 	ProductID        string        `json:"produto_id"`
+	CodigoB          string        `json:"codigo_b"`
+	Composicao       string        `json:"composicao"`
 	Name             string        `json:"name"`
 	Description      string        `json:"description"`
 	Descricao        string        `json:"descricao"`
@@ -228,9 +241,11 @@ type UploadProductImageRequest struct {
 }
 
 type ManageProductImageRequest struct {
-	ImageName string `json:"image_name"`
-	ImageKey  string `json:"image_key"`
-	ImageURL  string `json:"image_url"`
+	ImageName       string   `json:"image_name"`
+	ImageKey        string   `json:"image_key"`
+	ImageURL        string   `json:"image_url"`
+	ImageNames      []string `json:"image_names"`
+	ArchivePrevious bool     `json:"archive_previous"`
 }
 
 type ProductsListResponse struct {
@@ -543,7 +558,15 @@ func HandleSetPrimaryProductImage(_ context.Context, request events.APIGatewayPr
 	if err != nil {
 		return notFoundWithMessage(err.Error()), nil
 	}
-	product, err = setPrimaryProductImage(product, manageProductImageTarget(req))
+	if req.ArchivePrevious {
+		names := req.ImageNames
+		if len(names) == 0 {
+			names = []string{manageProductImageTarget(req)}
+		}
+		product, err = replaceProductImages(product, names)
+	} else {
+		product, err = setPrimaryProductImage(product, manageProductImageTarget(req))
+	}
 	if err != nil {
 		return badRequestResponse(err.Error()), nil
 	}
@@ -1133,6 +1156,8 @@ func buildProduct(req CreateProductRequest) (Product, error) {
 		UUID:             strings.TrimSpace(req.UUID),
 		Number:           req.Number,
 		ProductID:        productID,
+		CodigoB:          strings.TrimSpace(req.CodigoB),
+		Composicao:       strings.TrimSpace(req.Composicao),
 		Name:             firstNonEmpty(req.Name, description, productID),
 		Description:      description,
 		Price:            price,
@@ -1419,7 +1444,9 @@ func parseManageProductImageRequest(request events.APIGatewayProxyRequest) (Mana
 	req.ImageKey = firstNonEmpty(req.ImageKey, request.QueryStringParameters["image_key"])
 	req.ImageURL = firstNonEmpty(req.ImageURL, request.QueryStringParameters["image_url"])
 	if manageProductImageTarget(req) == "" {
-		return ManageProductImageRequest{}, fmt.Errorf("image_name is required")
+		if !req.ArchivePrevious || len(req.ImageNames) == 0 {
+			return ManageProductImageRequest{}, fmt.Errorf("image_name is required")
+		}
 	}
 	return req, nil
 }
@@ -1447,6 +1474,57 @@ func setPrimaryProductImage(product Product, target string) (Product, error) {
 
 	refreshProductMainImage(&product)
 	product.UpdatedAt = time.Now().Format(time.RFC3339)
+	return product, nil
+}
+
+// Keep every new upload available before removing the old photos from the
+// displayed arrays. Archived files remain in S3 and retain their history.
+func replaceProductImages(product Product, targets []string) (Product, error) {
+	selected := map[string]bool{}
+	names := []string{}
+	for _, target := range targets {
+		identifier := productImageIdentifier(target)
+		if identifier == "" || !productContainsImage(product, identifier) {
+			return Product{}, fmt.Errorf("new product image not found; upload all new images before replacing")
+		}
+		if !selected[identifier] {
+			selected[identifier] = true
+			names = append(names, identifier)
+		}
+	}
+	if len(names) == 0 {
+		return Product{}, fmt.Errorf("at least one new image is required")
+	}
+	now := time.Now().Format(time.RFC3339)
+	archived := []ArchivedProductImage{}
+	known := map[string]bool{}
+	for _, old := range product.ArchivedImages {
+		if !selected[old.Name] && !known[old.Name] {
+			old.IsActive = false
+			archived = append(archived, old)
+			known[old.Name] = true
+		}
+	}
+	for _, value := range mergeStrings(product.Images, product.ImageKeys, product.ImageURLs, []string{product.Image, product.ImageURL}) {
+		identifier := productImageIdentifier(value)
+		if identifier == "" || selected[identifier] || known[identifier] {
+			continue
+		}
+		key := firstNonEmpty(matchingProductImageValue(product.ImageKeys, identifier), product.S3Prefix+identifier)
+		url := firstNonEmpty(matchingProductImageValue(product.ImageURLs, identifier), matchingProductImageValue([]string{product.ImageURL, product.Image}, identifier), imageURL(key))
+		archived = append(archived, ArchivedProductImage{Name: identifier, Key: key, URL: url, IsActive: false, ArchivedAt: now})
+		known[identifier] = true
+	}
+	keys, urls := []string{}, []string{}
+	for _, name := range names {
+		key := firstNonEmpty(matchingProductImageValue(product.ImageKeys, name), product.S3Prefix+name)
+		keys = append(keys, key)
+		urls = append(urls, firstNonEmpty(matchingProductImageValue(product.ImageURLs, name), matchingProductImageValue([]string{product.ImageURL, product.Image}, name), imageURL(key)))
+	}
+	product.Images, product.ImageKeys, product.ImageURLs = names, keys, urls
+	product.ArchivedImages = archived
+	refreshProductMainImage(&product)
+	product.UpdatedAt = now
 	return product, nil
 }
 
@@ -1825,6 +1903,7 @@ func sanitizeProductForCustomer(product Product) Product {
 	product.CostPriceRaw = ""
 	product.SpreadPercent = 0
 	product.SpreadIsDefault = false
+	product.ArchivedImages = nil
 	return product
 }
 

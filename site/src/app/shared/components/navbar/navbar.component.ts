@@ -1,4 +1,5 @@
-import { Component, OnInit, HostListener } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, HostListener, Inject, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CartService } from '../../../core/services/cart.service';
 import { AuthenticationService } from '../../../core/services/auth.service';
@@ -9,7 +10,7 @@ import { APP_NAME } from '../../../core/constants/branding';
   templateUrl: './navbar.component.html',
   styleUrls: ['./navbar.component.scss']
 })
-export class NavbarComponent implements OnInit {
+export class NavbarComponent implements OnInit, OnDestroy {
   readonly logoPath = 'assets/images/logo-mundo-colore.jpg';
   readonly brandName = APP_NAME;
 
@@ -18,15 +19,16 @@ export class NavbarComponent implements OnInit {
   cartItemCount = 0;
 
   readonly menuItems = [
-    { id: 'collections', label: 'Coleções', route: '/colecoes' },
-    { id: 'promotions', label: 'Promoções', route: '/promocoes' },
-    { id: 'contact', label: 'Contato', route: '/contato' }
+    { id: 'collections', label: 'Coleções', route: '/colecoes', icon: 'grid_view' },
+    { id: 'promotions', label: 'Promoções', route: '/promocoes', icon: 'local_offer' },
+    { id: 'contact', label: 'Contato', route: '/contato', icon: 'chat_bubble_outline' }
   ];
 
   constructor(
     private router: Router,
     private cartService: CartService,
-    private authService: AuthenticationService
+    private authService: AuthenticationService,
+    @Inject(DOCUMENT) private document: Document
   ) { }
 
   ngOnInit(): void {
@@ -35,17 +37,35 @@ export class NavbarComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    this.unlockPageScroll();
+  }
+
   @HostListener('window:scroll')
   onWindowScroll(): void {
     this.isNavbarSolid = window.scrollY > 24;
   }
 
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    if (window.innerWidth > 900 && this.mobileMenuOpen) {
+      this.closeMobileMenu();
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeMobileMenu();
+  }
+
   toggleMobileMenu(): void {
     this.mobileMenuOpen = !this.mobileMenuOpen;
+    this.document.body.classList.toggle('mobile-menu-active', this.mobileMenuOpen);
   }
 
   closeMobileMenu(): void {
     this.mobileMenuOpen = false;
+    this.unlockPageScroll();
   }
 
   navigateHome(): void {
@@ -72,5 +92,9 @@ export class NavbarComponent implements OnInit {
   navigateToMenuItem(route: string): void {
     this.router.navigate([route]);
     this.closeMobileMenu();
+  }
+
+  private unlockPageScroll(): void {
+    this.document.body.classList.remove('mobile-menu-active');
   }
 }

@@ -1,0 +1,21 @@
+{
+  "product_id": "aac781ce-d5cc-4647-8765-e6e62a400e71",
+  "codigo": "BVT 6513",
+  "images": [
+    {
+      "file": "aac781ce-d5cc-4647-8765-e6e62a400e71_1.jpg",
+      "sha256": "74ad86edc6d9020d899c5e3be16b27d20601e46bc45d61e78be8d3c4b8254a90"
+    }
+  ],
+  "new_images": [
+    "substituicao_56b20e723fbc574fd04b523d93aa8ac4_1.jpg"
+  ],
+  "previous_images": [
+    "aac781ce-d5cc-4647-8765-e6e62a400e71_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_56b20e723fbc574fd04b523d93aa8ac4_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:44:16.103634+00:00"
+}

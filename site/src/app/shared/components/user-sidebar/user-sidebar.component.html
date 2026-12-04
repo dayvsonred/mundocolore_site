@@ -1,9 +1,24 @@
 <div class="user-sidebar">
   <div class="sidebar-header">
     <h3>Minha Conta</h3>
+    <button
+      type="button"
+      class="mobile-menu-trigger"
+      (click)="toggleMobileMenu()"
+      [attr.aria-expanded]="mobileMenuOpen"
+      aria-controls="account-navigation">
+      <span class="active-section-icon">
+        <mat-icon>{{ activeMenuItem.icon }}</mat-icon>
+      </span>
+      <span class="active-section-copy">
+        <small>Área da conta</small>
+        <strong>{{ activeMenuItem.label }}</strong>
+      </span>
+      <mat-icon class="trigger-chevron" [class.open]="mobileMenuOpen">expand_more</mat-icon>
+    </button>
   </div>
 
-  <nav class="sidebar-nav">
+  <nav id="account-navigation" class="sidebar-nav" [class.mobile-open]="mobileMenuOpen">
     <ul class="menu-list">
       <li *ngFor="let item of menuItems" class="menu-item">
         <button
@@ -13,15 +28,13 @@
           matRipple>
           <mat-icon class="menu-icon">{{ item.icon }}</mat-icon>
           <span class="menu-label">{{ item.label }}</span>
+          <mat-icon class="menu-arrow">chevron_right</mat-icon>
         </button>
       </li>
     </ul>
 
     <div class="sidebar-footer">
-      <button
-        class="logout-button"
-        (click)="logout()"
-        matRipple>
+      <button class="logout-button" (click)="logout()" matRipple>
         <mat-icon class="menu-icon">exit_to_app</mat-icon>
         <span class="menu-label">Sair</span>
       </button>

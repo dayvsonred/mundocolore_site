@@ -1,0 +1,21 @@
+{
+  "product_id": "690306fc-9f77-4f15-a9d8-9b2c615b1c7e",
+  "codigo": "MVT 6518",
+  "images": [
+    {
+      "file": "690306fc-9f77-4f15-a9d8-9b2c615b1c7e_1.jpg",
+      "sha256": "596bcd4f5dbe1a1be31b537201b12689e4a80bf84943668bc0ce15f1761d6d7c"
+    }
+  ],
+  "new_images": [
+    "substituicao_fb5472b02d3b0b72027f69bce0cefef2_1.jpg"
+  ],
+  "previous_images": [
+    "690306fc-9f77-4f15-a9d8-9b2c615b1c7e_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_fb5472b02d3b0b72027f69bce0cefef2_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:49:53.027708+00:00"
+}

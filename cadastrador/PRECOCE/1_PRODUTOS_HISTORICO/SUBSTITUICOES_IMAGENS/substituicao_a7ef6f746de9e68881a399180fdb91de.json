@@ -1,0 +1,21 @@
+{
+  "product_id": "a2ba6269-0494-40b5-ba68-9642e65f0dbd",
+  "codigo": "MVT 6558",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_d0015ac47624e345_1.jpg",
+      "sha256": "b527e774f9e7d769e4881cf3a08f4e54db5d76cac40ae6eacef6a642f8e25a1b"
+    }
+  ],
+  "new_images": [
+    "substituicao_a7ef6f746de9e68881a399180fdb91de_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_f3e2f0855b8539224a04d9da6b7c23bd_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_a7ef6f746de9e68881a399180fdb91de_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:55.767886+00:00"
+}

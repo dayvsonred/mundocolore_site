@@ -1,0 +1,21 @@
+{
+  "product_id": "9f88380c-4b66-4f84-af98-67042ec933a6",
+  "codigo": "MVT6566",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_bd282974f9c2d603_1.jpg",
+      "sha256": "c4af8a9d697ffddfb2034f91a0a5e9650b5b132760b68f8c41525afe0a3423d0"
+    }
+  ],
+  "new_images": [
+    "substituicao_6d76d20b8c493c8dd56b592ed51e8bcc_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_5dda8bb20a81075649b83fe5a29571fb_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6d76d20b8c493c8dd56b592ed51e8bcc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:30.739369+00:00"
+}

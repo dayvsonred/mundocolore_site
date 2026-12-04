@@ -1,0 +1,21 @@
+{
+  "product_id": "2e2dff24-c190-49c4-bb07-3d2052956f55",
+  "codigo": "MCO 6665",
+  "images": [
+    {
+      "file": "2e2dff24-c190-49c4-bb07-3d2052956f55_1.jpg",
+      "sha256": "9a50278f2f25fc56cb4168a0e4a149bbbd1edcdd0e685211ae3be4522260b8df"
+    }
+  ],
+  "new_images": [
+    "substituicao_726d6f3745f49762c0abc6e923b78053_1.jpg"
+  ],
+  "previous_images": [
+    "2e2dff24-c190-49c4-bb07-3d2052956f55_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_726d6f3745f49762c0abc6e923b78053_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:45:13.481333+00:00"
+}

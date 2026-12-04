@@ -1,0 +1,21 @@
+{
+  "product_id": "7b7d8343-17c9-4878-ac69-892d84970e48",
+  "codigo": "M2CJ 6614",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_2651d035f110647a_1.jpg",
+      "sha256": "14c73c23c38decef7ea8793d0cee1d1502ca32485c5a6b6cdf8291a8ccfdf011"
+    }
+  ],
+  "new_images": [
+    "substituicao_be477223facef95f3fd4fd7a27bfcc64_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_ea6b37ea6c3b9257eb8702a4311067a1_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_be477223facef95f3fd4fd7a27bfcc64_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:35.897748+00:00"
+}

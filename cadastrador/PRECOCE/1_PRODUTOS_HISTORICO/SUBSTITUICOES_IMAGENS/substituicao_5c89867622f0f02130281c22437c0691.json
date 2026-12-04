@@ -1,0 +1,21 @@
+{
+  "product_id": "91ffb81f-3f6a-45c7-843d-a604e614e34d",
+  "codigo": "M2CJ 6578",
+  "images": [
+    {
+      "file": "91ffb81f-3f6a-45c7-843d-a604e614e34d_1.jpg",
+      "sha256": "ad985981a820745001cd8b30355c3e634f685e0d2dfacf5b80d0cfad60d53469"
+    }
+  ],
+  "new_images": [
+    "substituicao_5c89867622f0f02130281c22437c0691_1.jpg"
+  ],
+  "previous_images": [
+    "91ffb81f-3f6a-45c7-843d-a604e614e34d_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_5c89867622f0f02130281c22437c0691_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:41:55.259086+00:00"
+}

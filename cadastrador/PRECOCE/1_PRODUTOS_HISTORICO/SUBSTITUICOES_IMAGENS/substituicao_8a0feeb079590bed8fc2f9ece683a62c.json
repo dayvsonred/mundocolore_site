@@ -1,0 +1,21 @@
+{
+  "product_id": "2a9e0421-c6e9-48f0-9088-8202ae6bb01e",
+  "codigo": "MCO 6667",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_d36c4e19e9a56b98_1.jpg",
+      "sha256": "dfe9f9f334e70d1eb1ac1f5ee571da7be9c1f65c04db33d83ac399e0c360d6bc"
+    }
+  ],
+  "new_images": [
+    "substituicao_8a0feeb079590bed8fc2f9ece683a62c_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_a0f5cf857f2668b1660fddad9f3f741b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8a0feeb079590bed8fc2f9ece683a62c_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:50.935736+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "3d8130f5-fce3-4ec3-b903-8d8b0990b6d3",
+  "codigo": "MVT 6532",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_a37e3247f58bb0e3_1.jpg",
+      "sha256": "fdd67ae10e0bbd257f3a9806f27ae6f94736173a6d420affb0dfee853fe46d7f"
+    }
+  ],
+  "new_images": [
+    "substituicao_6e16afa04ab57835800b24586c01de4d_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_ecabd73e52df87a67e040c7b7f4f4276_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6e16afa04ab57835800b24586c01de4d_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:58.685118+00:00"
+}

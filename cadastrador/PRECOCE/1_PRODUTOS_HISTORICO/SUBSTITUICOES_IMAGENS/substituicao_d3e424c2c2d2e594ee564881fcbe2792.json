@@ -1,0 +1,21 @@
+{
+  "product_id": "83f71a65-deb4-4a83-bdfe-481421dbc551",
+  "codigo": "BVT 6511",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_a65db2570591f7a6_1.jpg",
+      "sha256": "caa4e02e8bdc414d75014e1970378781f06eda280aebeb6e1df76c6f147c16f0"
+    }
+  ],
+  "new_images": [
+    "substituicao_d3e424c2c2d2e594ee564881fcbe2792_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_a1ea3c5bb471ba08863ad545ff76ade9_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_d3e424c2c2d2e594ee564881fcbe2792_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:54.939193+00:00"
+}

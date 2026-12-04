@@ -1,0 +1,21 @@
+{
+  "product_id": "9adf4da7-b063-4dfb-9853-2bf881793e36",
+  "codigo": "MCO 6666",
+  "images": [
+    {
+      "file": "9adf4da7-b063-4dfb-9853-2bf881793e36_1.jpg",
+      "sha256": "bf8c84a15ca01529d2710663dcbe1b64fd067dc815c32845b143b917fe5c9900"
+    }
+  ],
+  "new_images": [
+    "substituicao_8835a63db49d3cdb4ef03673c5739778_1.jpg"
+  ],
+  "previous_images": [
+    "9adf4da7-b063-4dfb-9853-2bf881793e36_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8835a63db49d3cdb4ef03673c5739778_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:45:09.897655+00:00"
+}

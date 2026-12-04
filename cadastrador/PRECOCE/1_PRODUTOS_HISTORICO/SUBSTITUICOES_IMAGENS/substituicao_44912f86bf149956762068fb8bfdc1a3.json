@@ -1,0 +1,21 @@
+{
+  "product_id": "d8f63f51-c3f0-474d-a79f-e1ae5064d01b",
+  "codigo": "BCJ 6506",
+  "images": [
+    {
+      "file": "d8f63f51-c3f0-474d-a79f-e1ae5064d01b_1.jpg",
+      "sha256": "27b1879863dce52d97b2dbd20635999bf122eafadf60c06b18bbdc9cd49e8568"
+    }
+  ],
+  "new_images": [
+    "substituicao_44912f86bf149956762068fb8bfdc1a3_1.jpg"
+  ],
+  "previous_images": [
+    "d8f63f51-c3f0-474d-a79f-e1ae5064d01b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_44912f86bf149956762068fb8bfdc1a3_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:47:44.209933+00:00"
+}

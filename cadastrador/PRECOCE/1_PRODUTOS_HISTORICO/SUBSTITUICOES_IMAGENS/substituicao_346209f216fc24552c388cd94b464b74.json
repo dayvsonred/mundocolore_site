@@ -1,0 +1,21 @@
+{
+  "product_id": "439bb18b-37a0-49c1-bdb1-e5bbafc3f188",
+  "codigo": "M2CJ 6617",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_4147c16dd553cce1_1.jpg",
+      "sha256": "f78a442fc43bdea02232f9258ec0905a87ce92efd0b58065132b38cebf3e4930"
+    }
+  ],
+  "new_images": [
+    "substituicao_346209f216fc24552c388cd94b464b74_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_0b98f168a37fca6e6767b70457cae0b0_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_346209f216fc24552c388cd94b464b74_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:50.554151+00:00"
+}

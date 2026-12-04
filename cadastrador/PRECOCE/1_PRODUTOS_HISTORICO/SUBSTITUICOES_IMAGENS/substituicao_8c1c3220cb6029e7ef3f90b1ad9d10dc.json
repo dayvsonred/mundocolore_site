@@ -1,0 +1,21 @@
+{
+  "product_id": "6ea47261-c76a-4dea-a88a-abfa2639a08b",
+  "codigo": "MVT 6571",
+  "images": [
+    {
+      "file": "6ea47261-c76a-4dea-a88a-abfa2639a08b_1.jpg",
+      "sha256": "1278bdcbfe91f517d43e3767f368b6d7c313893f8516cdb801af12b790fa79bd"
+    }
+  ],
+  "new_images": [
+    "substituicao_8c1c3220cb6029e7ef3f90b1ad9d10dc_1.jpg"
+  ],
+  "previous_images": [
+    "6ea47261-c76a-4dea-a88a-abfa2639a08b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8c1c3220cb6029e7ef3f90b1ad9d10dc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:05.348520+00:00"
+}

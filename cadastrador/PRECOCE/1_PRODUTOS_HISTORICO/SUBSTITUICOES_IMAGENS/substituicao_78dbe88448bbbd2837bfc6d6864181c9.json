@@ -1,0 +1,28 @@
+{
+  "product_id": "a1b09da0-3687-45df-8609-7031d089f84a",
+  "codigo": "MBL 6525",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_c8a27f47f9558d4b_1.jpg",
+      "sha256": "7ae9fb354b9542b0b62679760c03db00ffca964c425d504664a0b4c1eb6b7322"
+    },
+    {
+      "file": "fotos_49162594049c442a_c8a27f47f9558d4b_2.jpg",
+      "sha256": "a919473d5738da3e8ba9fbf22413e8c83614336e65b6174653baf5dccc1bf292"
+    }
+  ],
+  "new_images": [
+    "substituicao_78dbe88448bbbd2837bfc6d6864181c9_1.jpg",
+    "substituicao_78dbe88448bbbd2837bfc6d6864181c9_2.jpg"
+  ],
+  "previous_images": [
+    "substituicao_c5bb042a326502f9495ea0b19c90f59d_1.jpg",
+    "substituicao_c5bb042a326502f9495ea0b19c90f59d_2.jpg"
+  ],
+  "uploaded": [
+    "substituicao_78dbe88448bbbd2837bfc6d6864181c9_1.jpg",
+    "substituicao_78dbe88448bbbd2837bfc6d6864181c9_2.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:31.904791+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "507e345a-83a2-4503-9bc5-ed5682041432",
+  "codigo": "M2CJ 6579",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_8da3480a86e05e8d_1.jpg",
+      "sha256": "39bcaca714be2b17abd4fc2944110be93eb3b9ba79e17c6a63bf7342b8b50c59"
+    }
+  ],
+  "new_images": [
+    "substituicao_707667fa7b751bb1f4d97b436fc13ff6_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_70582d4cc49ea6080cfe04ceee1411f2_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_707667fa7b751bb1f4d97b436fc13ff6_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:39.262901+00:00"
+}

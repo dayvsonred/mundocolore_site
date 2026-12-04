@@ -1,0 +1,21 @@
+{
+  "product_id": "f3835120-a5cf-4761-800b-75e623e6ac17",
+  "codigo": "MVT 6536",
+  "images": [
+    {
+      "file": "f3835120-a5cf-4761-800b-75e623e6ac17_1.jpg",
+      "sha256": "9f40c4a956908d5398e34b0544167cdaa3e02819c63a2563d365336b04c02bd5"
+    }
+  ],
+  "new_images": [
+    "substituicao_6f4dfcb5e0b60bf454aaa8eab30c6ed6_1.jpg"
+  ],
+  "previous_images": [
+    "f3835120-a5cf-4761-800b-75e623e6ac17_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_6f4dfcb5e0b60bf454aaa8eab30c6ed6_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:00.103421+00:00"
+}

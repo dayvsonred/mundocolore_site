@@ -1,0 +1,21 @@
+{
+  "product_id": "4360ee6b-2e9a-48bb-b1c4-18e35e00b778",
+  "codigo": "LCJ 6625",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_1fffae69881a8a40_1.jpg",
+      "sha256": "fde286417a57a6b160aa8a0ca1d890062d0f381ab432ff5ed9e2f55eda21d996"
+    }
+  ],
+  "new_images": [
+    "substituicao_53ff8c5e681b30584c7961c1a5a4b20d_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_8d7c0aa7dee9fe0aadb335b203c74334_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_53ff8c5e681b30584c7961c1a5a4b20d_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:56.079295+00:00"
+}

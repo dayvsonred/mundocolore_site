@@ -1,0 +1,21 @@
+{
+  "product_id": "f220f235-e7f1-4fdf-9a66-59eb78ec256b",
+  "codigo": "BMC 6514",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_22a2e95b008e518f_1.jpg",
+      "sha256": "b1b8fa36f6b28176101d7688e3d4628e5aca8c3009054cff5e4e1634d4b0ac45"
+    }
+  ],
+  "new_images": [
+    "substituicao_c7a04f91c61676d9d808e31504576982_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_b7a792f7a525dda64e3e711a67c1dcd0_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_c7a04f91c61676d9d808e31504576982_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:04.883360+00:00"
+}

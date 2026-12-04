@@ -1,0 +1,21 @@
+{
+  "product_id": "0ded71ca-b549-4b6e-a99a-c53de4f5c000",
+  "codigo": "MCO 6658",
+  "images": [
+    {
+      "file": "0ded71ca-b549-4b6e-a99a-c53de4f5c000_1.jpg",
+      "sha256": "10914d82acbb34c699e83862c591955bdf2e5149f4a769e342b4e558c5291220"
+    }
+  ],
+  "new_images": [
+    "substituicao_34e06b28f70c91b8a762b6dee7de6db7_1.jpg"
+  ],
+  "previous_images": [
+    "0ded71ca-b549-4b6e-a99a-c53de4f5c000_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_34e06b28f70c91b8a762b6dee7de6db7_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:40:56.303873+00:00"
+}

@@ -1,0 +1,21 @@
+{
+  "product_id": "3e4284cd-9afb-42ef-bfb9-ff51bb833317",
+  "codigo": "MVT 6569",
+  "images": [
+    {
+      "file": "3e4284cd-9afb-42ef-bfb9-ff51bb833317_1.jpg",
+      "sha256": "60aa511c639a65564792c9da6c861a1c514b9345934f81c59bb607e0bfb1f933"
+    }
+  ],
+  "new_images": [
+    "substituicao_5af356a95bfcbcdcee6fa54d1f78d145_1.jpg"
+  ],
+  "previous_images": [
+    "3e4284cd-9afb-42ef-bfb9-ff51bb833317_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_5af356a95bfcbcdcee6fa54d1f78d145_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:46.882059+00:00"
+}

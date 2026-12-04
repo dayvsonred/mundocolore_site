@@ -1,0 +1,21 @@
+{
+  "product_id": "7e2d6e6d-499c-4a88-8b9b-4867227600e9",
+  "codigo": "M2CJ 6584",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_be1c79b0627685d2_1.jpg",
+      "sha256": "c634ee947b0e546cd27320210c43c5467356279dad92645716d69af42c3bcbe7"
+    }
+  ],
+  "new_images": [
+    "substituicao_07691ef0a656d1ff0331b3d2f7ef030a_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_401429e849732c7c4c6bed7d013b8145_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_07691ef0a656d1ff0331b3d2f7ef030a_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:52:17.868235+00:00"
+}

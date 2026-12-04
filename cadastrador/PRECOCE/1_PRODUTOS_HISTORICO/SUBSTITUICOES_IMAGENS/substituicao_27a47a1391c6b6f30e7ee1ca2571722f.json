@@ -1,0 +1,21 @@
+{
+  "product_id": "040a610a-8606-4430-8f75-f4bbb4875bf9",
+  "codigo": "MVT 6546",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_c955434f707346e2_1.jpg",
+      "sha256": "037cd513b27e7678577d209e5fb5465a7cd4f5aeb8bfb2a88bd781d9e6f58b8a"
+    }
+  ],
+  "new_images": [
+    "substituicao_27a47a1391c6b6f30e7ee1ca2571722f_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_207901411c457b3208c9cee73b99c02a_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_27a47a1391c6b6f30e7ee1ca2571722f_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:41.380165+00:00"
+}

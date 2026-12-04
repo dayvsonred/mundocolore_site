@@ -1,0 +1,21 @@
+{
+  "product_id": "35c69c8d-8beb-4590-8561-bcb345c7834a",
+  "codigo": "MVT 6560",
+  "images": [
+    {
+      "file": "35c69c8d-8beb-4590-8561-bcb345c7834a_1.jpg",
+      "sha256": "ad8b9716b7cbb6dee98c021ce53edb9a66e0925bfc3de74092aab94115012003"
+    }
+  ],
+  "new_images": [
+    "substituicao_570841a6e7891842e932887fa3610ddc_1.jpg"
+  ],
+  "previous_images": [
+    "35c69c8d-8beb-4590-8561-bcb345c7834a_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_570841a6e7891842e932887fa3610ddc_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:47:24.787180+00:00"
+}

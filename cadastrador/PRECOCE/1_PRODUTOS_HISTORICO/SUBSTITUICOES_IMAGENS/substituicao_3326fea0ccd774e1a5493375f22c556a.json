@@ -1,0 +1,21 @@
+{
+  "product_id": "e0fe9635-f0b1-49f6-a75b-403fec54e7f9",
+  "codigo": "BVT 6502",
+  "images": [
+    {
+      "file": "e0fe9635-f0b1-49f6-a75b-403fec54e7f9_1.jpg",
+      "sha256": "e34dd83bae9aa6d7f6419103d7fa5c4ce3ef52d7333a6305948afc0170abf661"
+    }
+  ],
+  "new_images": [
+    "substituicao_3326fea0ccd774e1a5493375f22c556a_1.jpg"
+  ],
+  "previous_images": [
+    "e0fe9635-f0b1-49f6-a75b-403fec54e7f9_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_3326fea0ccd774e1a5493375f22c556a_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:45:56.526550+00:00"
+}

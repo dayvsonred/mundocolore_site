@@ -1,0 +1,21 @@
+{
+  "product_id": "773568c4-8f83-4dd3-8d91-cd2dbbdd827a",
+  "codigo": "MCJ 6548",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_8f6b6a459a6bf760_1.jpg",
+      "sha256": "2be674250a9c232cb8935c88d1cf303317d60a3580c1b3bd40fbac75b1f06105"
+    }
+  ],
+  "new_images": [
+    "substituicao_8b22b740b7151e28807c2de30d19161e_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_4ef918f43f1a1e1a17074cc243bf8733_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_8b22b740b7151e28807c2de30d19161e_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:53:02.721184+00:00"
+}

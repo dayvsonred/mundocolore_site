@@ -1,0 +1,21 @@
+{
+  "product_id": "28e2c481-b835-4bb2-8c39-82e82136b76b",
+  "codigo": "MCO 6664",
+  "images": [
+    {
+      "file": "28e2c481-b835-4bb2-8c39-82e82136b76b_1.jpg",
+      "sha256": "69d18694a5cdee7eee065284cb000069e112da7fd27119de4e8bc6fb8a6b2cb3"
+    }
+  ],
+  "new_images": [
+    "substituicao_0a4e513477cb27897c8a800b8f92e4ac_1.jpg"
+  ],
+  "previous_images": [
+    "28e2c481-b835-4bb2-8c39-82e82136b76b_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_0a4e513477cb27897c8a800b8f92e4ac_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T02:42:28.600427+00:00"
+}

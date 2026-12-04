@@ -1,0 +1,21 @@
+{
+  "product_id": "527bc9c0-8f87-49ab-b7aa-0d3a67f9187c",
+  "codigo": "MVT 6520",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_99a6c9856a04124a_1.jpg",
+      "sha256": "a2f7619a82d1c6cba243f359883e2cc09e482715be05048c31538c9f0c416cc9"
+    }
+  ],
+  "new_images": [
+    "substituicao_b7bd4effe5545ff3d9e867d05b6f9dfd_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_ade63fd335397bef8036c5ec04f47a6a_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_b7bd4effe5545ff3d9e867d05b6f9dfd_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:39.517740+00:00"
+}

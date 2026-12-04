@@ -1,0 +1,21 @@
+{
+  "product_id": "3c8252fb-edfd-4d8b-9e89-2f2b2b2e1e3a",
+  "codigo": "MCJ 6524",
+  "images": [
+    {
+      "file": "fotos_49162594049c442a_8295a79913520d81_1.jpg",
+      "sha256": "dc0722b75e929a26215624b58abb4a5a6714fbc35543239fc8f05e0bb515fb3c"
+    }
+  ],
+  "new_images": [
+    "substituicao_f0025750dd54aa3b78cff9cbdb0d95e2_1.jpg"
+  ],
+  "previous_images": [
+    "substituicao_e100d4a7f0cdc2598402a5f7bec34bdc_1.jpg"
+  ],
+  "uploaded": [
+    "substituicao_f0025750dd54aa3b78cff9cbdb0d95e2_1.jpg"
+  ],
+  "phase": "complete",
+  "updated_at": "2026-10-29T12:50:28.857752+00:00"
+}
