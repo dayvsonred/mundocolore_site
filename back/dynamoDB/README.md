@@ -79,6 +79,14 @@ GSIs usados para relatorios:
 - `day-product-code-index`: consulta acessos ou buscas por codigo de produto em um dia.
 - `day-brand-index`: consulta buscas e acessos relacionados a marca em um dia.
 
+### DANFE, pedidos e clientes manuais
+
+O arquivo `manual.tf` adiciona três tabelas isoladas com chaves `pk`/`sk`:
+`mundocolore-danfe`, `mundocolore-orders-manual` e `mundocolore-customers-manual`.
+Os índices permitem consultas por EAN, variante da roupa, cliente e nome.
+O dicionário de tags da NF-e é gravado na tabela de notas. Consulte
+[o módulo DANFE](../orders_danfe/README.md) para as rotas e regras de importação.
+
 ## Requisitos
 
 - Terraform >= 1.5

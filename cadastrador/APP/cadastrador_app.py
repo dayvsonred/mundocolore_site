@@ -60,6 +60,9 @@ except ImportError as exc:
     ) from exc
 
 
+from manual_import_panel import ManualImportDialog
+
+
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = APP_DIR.parent
 UP_BABY_DIR = DATA_DIR / "UP_BABY"
@@ -580,11 +583,30 @@ class MainWindow(QMainWindow):
         layout.addWidget(subtitle)
         layout.addWidget(self.brands_status)
 
+        imports_row = QHBoxLayout()
+        danfe_button = QPushButton("Importar DANFE-XML")
+        danfe_button.clicked.connect(lambda: self._open_manual_import("xml"))
+        orders_button = QPushButton("Cadastrar pedidos por CSV")
+        orders_button.clicked.connect(lambda: self._open_manual_import("csv"))
+        imports_row.addWidget(danfe_button)
+        imports_row.addWidget(orders_button)
+        layout.addLayout(imports_row)
+
         self.brands_grid = QGridLayout()
         self.brands_grid.setSpacing(16)
         layout.addLayout(self.brands_grid)
         layout.addStretch(1)
         return page
+
+    def _open_manual_import(self, kind: str) -> None:
+        if not self.token:
+            self._show_login()
+            return
+        collections = [collection for group in self.collections_by_brand.values() for collection in group]
+        dialog = ManualImportDialog(self, kind=kind, request_json=_request_json,
+            token=self.token, brands=self.brands, collections=collections,
+            on_expired=self._show_login)
+        dialog.exec()
 
     def _build_brand_page(self) -> QWidget:
         page = QWidget()

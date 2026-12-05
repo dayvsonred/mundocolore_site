@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
     "test": "ng test",
+    "test:manual": "ng test --watch=false --browsers=ChromeHeadless --main=src/test-manual.ts --ts-config=tsconfig.manual-spec.json",
     "build-production": "ng build --configuration=production --base-href=/mundocolorestore/"
   },
   "private": true,

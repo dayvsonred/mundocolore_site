@@ -295,7 +295,7 @@ def mark_as_deployed(module: LambdaModule, *, dry_run: bool) -> None:
 def deploy_module(module: LambdaModule, *, env: dict[str, str], dry_run: bool) -> None:
     build_lambda(module, env=env, dry_run=dry_run)
     deploy_terraform(module, env=env, dry_run=dry_run)
-    if module.name == "payments":
+    if module.name in {"payments", "orders_danfe"}:
         gateway_id = terraform_output(
             "api_gateway_id",
             module.infra,
@@ -523,7 +523,7 @@ def main() -> int:
         required_tools = {"terraform"}
         if pending_lambdas:
             required_tools.add("go")
-        if any(module.name == "payments" for module in pending_lambdas):
+        if any(module.name in {"payments", "orders_danfe"} for module in pending_lambdas):
             required_tools.add("aws")
         if frontend_pending:
             required_tools.update({"npm", "aws"})

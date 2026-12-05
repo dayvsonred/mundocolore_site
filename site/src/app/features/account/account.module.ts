@@ -18,6 +18,7 @@ import { AdminOrdersComponent } from './admin-orders/admin-orders.component';
 import { AdminOrderPaymentsComponent } from './admin-order-payments/admin-order-payments.component';
 import { AdminAnalyticsComponent } from './admin-analytics/admin-analytics.component';
 import { AdminEmailsComponent } from './admin-emails/admin-emails.component';
+import { ManualAdminComponent } from './manual-admin/manual-admin.component';
 
 @NgModule({
   imports: [
@@ -40,7 +41,8 @@ import { AdminEmailsComponent } from './admin-emails/admin-emails.component';
     AdminOrdersComponent,
     AdminOrderPaymentsComponent,
     AdminAnalyticsComponent,
-    AdminEmailsComponent
+    AdminEmailsComponent,
+    ManualAdminComponent
   ],
   exports: [AccountPageComponent]
 })

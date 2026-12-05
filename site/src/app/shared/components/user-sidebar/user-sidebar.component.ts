@@ -22,6 +22,9 @@ export class UserSidebarComponent implements OnInit {
   private readonly adminMenuItems: MenuItem[] = [
     { label: 'Lista usuarios', route: '/minha-conta/lista-usuarios', icon: 'people' },
     { label: 'Pedidos', route: '/minha-conta/lista-pedidos', icon: 'receipt_long' },
+    { label: 'Pedidos manuais', route: '/minha-conta/pedidos-manuais', icon: 'playlist_add' },
+    { label: 'Clientes manuais', route: '/minha-conta/clientes-manuais', icon: 'contacts' },
+    { label: 'Notas DANFE', route: '/minha-conta/notas-danfe', icon: 'description' },
     { label: 'Pedidos pagamentos', route: '/minha-conta/pedidos-pagamentos', icon: 'payments' },
     { label: 'Acessos por dia', route: '/minha-conta/analytics-acessos', icon: 'analytics' },
     { label: 'E-mails', route: '/minha-conta/emails', icon: 'mail' },

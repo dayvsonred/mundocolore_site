@@ -1,0 +1,79 @@
+<section class="manual-page" [attr.aria-busy]="loading">
+  <header><h1>{{ title }}</h1><p>Consulte importações, notas e cadastros dos clientes.</p></header>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="message" role="status" *ngIf="message">{{ message }}</p>
+  <p role="status" *ngIf="loading">Carregando…</p>
+
+  <div class="panel filters">
+    <ng-container *ngIf="view !== 'customers-manual'">
+      <label>Marca<select [(ngModel)]="filters['brand']" (ngModelChange)="filters['collection_key'] = ''"><option value="">Todas</option><option *ngFor="let b of brands" [value]="b.brand_key || b.brand">{{ b.name }}</option></select></label>
+      <label>Ano / coleção<select [(ngModel)]="filters['collection_key']"><option value="">Todas</option><option *ngFor="let c of filteredCollections" [value]="c.collection_key">{{ c.year }} — {{ c.name }}</option></select></label>
+    </ng-container>
+    <ng-container *ngIf="view === 'customers-manual'">
+      <label>Nome ou telefone<input [(ngModel)]="filters['q']" (keyup.enter)="load()"></label>
+      <label>Situação<select [(ngModel)]="filters['status']"><option value="">Todas</option><option value="draft">Rascunho</option><option value="complete">Concluído</option></select></label>
+    </ng-container>
+    <label *ngIf="view === 'orders-manual'">Nome do pedido<input [(ngModel)]="filters['q']" (keyup.enter)="load()"></label>
+    <button (click)="load()" [disabled]="loading">Filtrar</button>
+    <button *ngIf="view === 'customers-manual'" (click)="openCustomer()" [disabled]="loading">Novo cliente</button>
+  </div>
+
+  <div class="panel" *ngIf="view === 'orders-manual'">
+    <h2>Novo pedido</h2><div class="inline"><label>Nome do pedido<input [(ngModel)]="orderName" maxlength="200"></label><button (click)="createOrder()" [disabled]="loading">Criar na coleção selecionada</button></div>
+  </div>
+
+  <div class="panel table-wrap">
+    <table><thead><tr><th>{{ view === 'danfe' ? 'Nota / arquivo' : 'Nome' }}</th><th>{{ view === 'customers-manual' ? 'Telefone' : 'Marca / coleção' }}</th><th>{{ view === 'customers-manual' ? 'Situação' : 'Importação' }}</th><th>Ações</th></tr></thead>
+      <tbody><tr *ngFor="let row of rows"><td>{{ row.name || row.filename }}<small *ngIf="view === 'danfe'">{{ row.key }}</small></td><td>{{ view === 'customers-manual' ? row.phone : row.brand + ' / ' + row.year + ' / ' + row.collection }}</td><td>{{ view === 'customers-manual' ? (row.status === 'draft' ? 'Rascunho' : 'Concluído') : (row.created_at | date:'dd/MM/yyyy HH:mm') }}</td><td><button [disabled]="loading" (click)="view === 'customers-manual' ? openCustomer(row.id) : view === 'danfe' ? openInvoice(row.key) : openOrder(row)">Abrir</button></td></tr>
+      <tr *ngIf="!rows.length && !loading"><td colspan="4">Nenhum registro nesta página.</td></tr></tbody>
+    </table><button *ngIf="next" (click)="load(true)" [disabled]="loading">Carregar mais registros</button>
+  </div>
+
+  <div class="panel" *ngIf="view !== 'customers-manual'">
+    <h2>Buscar etiqueta</h2><div class="inline"><label>Código de barras<input [(ngModel)]="ean" inputmode="numeric" (keyup.enter)="searchEAN()"></label><button (click)="searchEAN()" [disabled]="loading || !ean">Buscar pedidos</button></div>
+    <ng-container *ngIf="lookup"><p>{{ lookup.products.length }} item(ns) de nota; {{ lookup.clients.length }} cliente(s) com pedidos.</p>
+      <div class="result" *ngFor="let found of lookup.clients"><button (click)="openCustomer(found.client.id)" [disabled]="loading">{{ found.client.name }}</button><span>{{ found.quantity }} unidade(s)</span><span *ngFor="let item of found.items">{{ item.order_name }} · {{ item.code }} / {{ item.size }} / {{ item.color }}</span></div>
+    </ng-container>
+  </div>
+
+  <div class="panel" *ngIf="selectedOrder && !selectedInvoice">
+    <div class="inline"><h2>{{ selectedOrder.name }}</h2><button (click)="selectedOrder = undefined; preview = undefined; fileBody = undefined; file = undefined">Fechar pedido</button></div>
+    <p>{{ selectedOrder.brand }} · {{ selectedOrder.year }} · {{ selectedOrder.collection }}</p>
+    <label>Importar pedidos CSV<input type="file" accept=".csv,text/csv" (change)="chooseFile($event, 'csv')" [disabled]="loading"></label>
+    <label class="check"><input type="checkbox" [(ngModel)]="intentional" (ngModelChange)="preview = undefined; fileBody = undefined">Registrar novamente como uma nova compra intencional</label>
+    <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Valor</th><th>DANFE</th></tr></thead><tbody><tr *ngFor="let item of detailItems"><td><button (click)="openCustomer(item.client_id)" [disabled]="loading">{{ item.client_name }}</button></td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td><td>{{ item.value_cents / 100 | currency:'BRL' }}</td><td><ng-container *ngIf="item.invoices?.length; else pending"><button *ngFor="let note of item.invoices" (click)="openInvoice(note['invoice_key'])" [disabled]="loading">{{ note.cEAN || note.cProd }}</button></ng-container><ng-template #pending>Pendente de vínculo</ng-template></td></tr></tbody></table></div>
+    <button *ngIf="detailNext" (click)="openOrder(selectedOrder, true)" [disabled]="loading">Carregar mais itens</button>
+    <h3>Histórico de importações</h3><p *ngFor="let entry of history">{{ entry.filename }} · {{ entry.row_count }} itens · {{ entry.status === 'complete' ? 'Concluída' : 'Em processamento / aguardando reenvio' }}</p>
+  </div>
+
+  <div class="panel" *ngIf="view === 'danfe' || (view === 'orders-manual' && selectedOrder)">
+    <h2>Importar DANFE-XML</h2><p>Selecione a coleção nos filtros ou abra um pedido para vincular a nota.</p>
+    <label>Arquivo XML<input type="file" accept=".xml,application/xml,text/xml" (change)="chooseFile($event, 'xml')" [disabled]="loading"></label>
+    <button (click)="loadDictionary()" [disabled]="loading">Consultar significado dos campos XML</button>
+    <dl><ng-container *ngFor="let field of fieldDictionary | keyvalue"><dt>{{ field.key }}</dt><dd>{{ field.value }}</dd></ng-container></dl>
+  </div>
+  <div class="panel" *ngIf="file">
+    <p>Arquivo selecionado: {{ file.name }}</p><button (click)="previewFile()" [disabled]="loading">Conferir antes de importar</button>
+    <ng-container *ngIf="preview">
+      <p *ngIf="preview.already_imported">Este arquivo já foi importado neste contexto.</p>
+      <ng-container *ngIf="preview.preview as csv"><p>{{ csv.total_rows }} linhas · {{ csv.rows.length }} válidas · {{ csv.clients.length }} clientes · {{ csv.repeated_rows }} repetições preservadas.</p><p class="error" *ngFor="let issue of csv.errors">{{ issue }}</p>
+        <div class="table-wrap"><table><thead><tr><th>Linha</th><th>Cliente</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Valor</th><th>Observação</th></tr></thead><tbody><tr *ngFor="let item of csv.rows"><td>{{ item.line }}</td><td>{{ item.client }}</td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td><td>{{ item.value_cents / 100 | currency:'BRL' }}</td><td>{{ item.notes }}</td></tr></tbody></table></div>
+      </ng-container>
+      <ng-container *ngIf="preview.invoice as invoice"><p>Nota {{ invoice.key }} · {{ invoice.items.length }} itens</p><p *ngFor="let warning of invoice.warnings">{{ warning }}</p><details><summary>Cabeçalho da nota</summary><pre>{{ invoice.header | json }}</pre></details><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>EAN</th><th>Quantidade</th></tr></thead><tbody><tr *ngFor="let item of invoice.items"><td>{{ item.cProd }}</td><td>{{ item.xProd }}</td><td>{{ item.cEAN }}</td><td>{{ item.qCom }}</td></tr></tbody></table></div></ng-container>
+      <div *ngFor="let name of candidateNames"><label>{{ name }} — escolha o cadastro<select [(ngModel)]="resolutions[name]"><option value="">Selecione</option><option value="new">Criar outro cliente como rascunho</option><option *ngFor="let candidate of candidates(name)" [value]="candidate.id">{{ candidate.name }} · {{ candidate.phone || 'sem telefone' }} · {{ candidate.neighborhood || 'sem bairro' }} · {{ candidate.id.slice(-6) }}</option></select></label></div>
+      <button class="primary" (click)="confirmImport()" [disabled]="loading || !ready">Confirmar importação</button>
+    </ng-container>
+  </div>
+
+  <div class="panel" *ngIf="selectedInvoice"><div class="inline"><h2>DANFE {{ selectedInvoice.filename }}</h2><button (click)="selectedInvoice = undefined; detailItems = []; detailNext = ''; selectedOrder && openOrder(selectedOrder)">Fechar nota</button></div><p>{{ selectedInvoice.key }}</p>
+    <label>Anexar PDF da DANFE (até 2 MB)<input type="file" accept=".pdf,application/pdf" (change)="attachPDF($event)" [disabled]="loading"></label>
+    <div class="inline"><button (click)="prepareDownload('xml')" [disabled]="loading">Preparar download do XML</button><button *ngIf="selectedInvoice['pdf_key']" (click)="prepareDownload('pdf')" [disabled]="loading">Preparar download do PDF</button><a *ngIf="documentURL" [href]="documentURL" target="_blank" rel="noopener noreferrer">Baixar documento (link válido por 5 minutos)</a></div>
+    <details><summary>Cabeçalho</summary><pre>{{ selectedInvoice.header | json }}</pre></details><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>EAN</th><th>Quantidade</th></tr></thead><tbody><tr *ngFor="let item of detailItems"><td>{{ item.cProd }}</td><td>{{ item.xProd }}</td><td>{{ item.cEAN }}</td><td>{{ item.qCom }}</td></tr></tbody></table></div><button *ngIf="detailNext" (click)="openInvoice(selectedInvoice.key, true)" [disabled]="loading">Carregar mais itens</button></div>
+
+  <div class="panel" *ngIf="customer"><div class="inline"><h2>Cadastro do cliente</h2><button (click)="customer = undefined">Fechar cadastro</button></div>
+    <p>O rascunho pode ser salvo a qualquer momento. Para concluir, preencha nome, telefone, logradouro, número, bairro, cidade e UF.</p>
+    <div class="fields"><label *ngFor="let field of customerFields">{{ field[1] }}<input [(ngModel)]="customer[field[0]]" [attr.type]="field[0] === 'email' ? 'email' : field[0] === 'phone' ? 'tel' : 'text'" maxlength="2000"></label><label>Situação<select [(ngModel)]="customer.status"><option value="draft">Rascunho</option><option value="complete">Concluído</option></select></label></div>
+    <button class="primary" (click)="saveCustomer()" [disabled]="loading">Salvar cliente</button>
+    <h3>Pedidos do cliente</h3><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Valor</th></tr></thead><tbody><tr *ngFor="let item of clientItems"><td>{{ item.order_name }}</td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td><td>{{ item.value_cents / 100 | currency:'BRL' }}</td></tr></tbody></table></div><button *ngIf="clientNext" (click)="loadClientOrders(true)" [disabled]="loading">Carregar mais pedidos</button>
+  </div>
+</section>

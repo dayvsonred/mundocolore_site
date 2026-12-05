@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import deploy_lambdas
 
@@ -76,6 +77,18 @@ class VersionedStageTests(unittest.TestCase):
         resolved = deploy_lambdas.resolve_command(["npm", "--version"])
         self.assertTrue(Path(resolved[0]).is_file())
         self.assertEqual(resolved[1:], ["--version"])
+
+    def test_danfe_deploy_republishes_gateway_stage(self) -> None:
+        module = deploy_lambdas.LambdaModule("orders_danfe", Path("danfe"), Path("danfe/infra"), "1.0.0", "0.0.0")
+        with patch.object(deploy_lambdas, "build_lambda"), patch.object(deploy_lambdas, "deploy_terraform"), \
+                patch.object(deploy_lambdas, "mark_as_deployed"), \
+                patch.object(deploy_lambdas, "terraform_output", return_value="existing-gateway"), \
+                patch.object(deploy_lambdas, "run_command") as run:
+            deploy_lambdas.deploy_module(module, env={}, dry_run=True)
+            command = run.call_args.args[0]
+            self.assertEqual(command[:3], ["aws", "apigateway", "create-deployment"])
+            self.assertEqual(command[command.index("--rest-api-id") + 1], "existing-gateway")
+            self.assertEqual(command[command.index("--stage-name") + 1], "prod")
 
 
 if __name__ == "__main__":

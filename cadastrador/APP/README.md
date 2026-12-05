@@ -2,6 +2,20 @@
 
 Aplicacao local em Python/PySide6 para preparar produtos do site `mundocolorestore.com`.
 
+## DANFE e pedidos manuais
+
+A tela inicial inclui **Importar DANFE-XML** e **Cadastrar pedidos por CSV**.
+Selecione a marca e a coleção existentes; para CSV, escolha um pedido ou crie um
+com nome. Confira a prévia antes de confirmar. Erros de linha impedem a gravação.
+Pedidos repetidos são preservados. Nomes e tamanhos são normalizados no backend.
+Tamanho vazio, nulo ou zero recebe `U` (tamanho único); preço vazio ou nulo recebe
+`0`. Esses valores já aparecem normalizados na prévia antes da confirmação.
+Clientes novos ficam como rascunho, editáveis no menu **Clientes manuais** do site.
+Possíveis clientes existentes exigem escolha explícita para evitar misturar homônimos.
+O PDF pode ser anexado no menu **Notas DANFE** após a importação do XML.
+
+Consulte contratos, limites e publicação em [orders_danfe](../../back/orders_danfe/README.md).
+
 ## Como instalar
 
 No terminal, dentro da pasta `cadastrador\APP`:

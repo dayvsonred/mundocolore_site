@@ -34,6 +34,7 @@ Este backend possui Lambdas Go publicaveis descobertas automaticamente pelo scri
 - `contact`
 - `login`
 - `orders`
+- `orders_danfe` (DANFE, pedidos e clientes manuais; republica o estágio `prod`)
 - `payments`
 - `products`
 - `users`

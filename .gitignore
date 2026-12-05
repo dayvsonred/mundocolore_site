@@ -52,14 +52,6 @@ mode_info_img/
 **mode_info_img/
 mode_info_img/*
 
-back/contact/*
-!back/contact/infra/
-back/contact/infra/*
-!back/contact/infra/version_local
-!back/contact/infra/version_update
-
-
-
 # Test binary, built with `go test -c`
 *.test
 
@@ -103,6 +95,8 @@ go.work.sum
 **/node_modules/
 
 # Binários
+/back/**/bootstrap
+/back/*/main
 **/*.exe
 **/*.zip
 
@@ -165,3 +159,73 @@ cadastrador/TRES-E-JA/
 cadastrador/dell/
 cadastrador/dell/*
 prompt.txt
+
+# Local credentials, private keys and deployment values (keep safe templates)
+.aws/
+*.env
+*.env.*
+!.env.example
+!.env.sample
+!*.env.example
+!*.env.sample
+**/.jwt
+**/.mailjet_api_key
+**/.google_key
+**/.chave_brevo_api_key
+credentials
+credentials.json
+credentials.*.json
+client_secret*.json
+service-account*.json
+service_account*.json
+secrets.json
+secrets.*.json
+!secrets.example.json
+token.json
+tokens.json
+*senha*.txt
+*password*.txt
+*secret*.txt
+*credential*.txt
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.tfvars
+*.tfvars.json
+*.tfplan
+
+# Temporary files, local databases and exports
+*.tmp
+*.temp
+*.bak
+*.backup
+*.orig
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pdf
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.docx
+*.pptx
+artifacts/
+Novo Documento de Texto*.txt
+
+# Catalogs, invoices, order files, photos and processing history are local data.
+# Application source, documentation and launchers remain versioned.
+/cadastrador/*
+!/cadastrador/APP/
+!/cadastrador/*.md
+!/cadastrador/*.bat
+!/cadastrador/*.cmd
+!/cadastrador/*.ps1

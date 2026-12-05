@@ -1,0 +1,209 @@
+package danfe
+
+import (
+	"context"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"log"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/aws/aws-sdk-go/aws"
+	"github.com/aws/aws-sdk-go/aws/session"
+	"github.com/aws/aws-sdk-go/service/dynamodb"
+	"github.com/aws/aws-sdk-go/service/s3"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func env(k, fallback string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return fallback
+}
+func response(status int, v interface{}) events.APIGatewayProxyResponse {
+	b, _ := json.Marshal(v)
+	return events.APIGatewayProxyResponse{StatusCode: status, Body: string(b), Headers: map[string]string{"Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Cache-Control": "no-store"}}
+}
+func HandleRequest(ctx context.Context, req events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
+	if req.HTTPMethod == "OPTIONS" {
+		return response(200, Record{}), nil
+	}
+	secret := os.Getenv("JWT_SECRET")
+	if len(secret) < 32 {
+		return response(500, Record{"message": "autenticação não configurada"}), nil
+	}
+	auth := ""
+	for k, v := range req.Headers {
+		if strings.EqualFold(k, "Authorization") {
+			auth = v
+		}
+	}
+	parts := strings.Fields(auth)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return response(401, Record{"message": "faça login novamente"}), nil
+	}
+	token, e := jwt.Parse(parts[1], func(t *jwt.Token) (interface{}, error) { return []byte(secret), nil }, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
+	if e != nil || !token.Valid {
+		return response(401, Record{"message": "token inválido ou expirado"}), nil
+	}
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return response(401, Record{"message": "token inválido"}), nil
+	}
+	user, _ := claims["user_id"].(string)
+	if user == "" {
+		user, _ = claims["sub"].(string)
+	}
+	if user == "" {
+		return response(401, Record{"message": "token sem usuário"}), nil
+	}
+	sess, e := session.NewSession(&aws.Config{Region: aws.String(env("AWS_REGION", "sa-east-1"))})
+	if e != nil {
+		log.Print(e)
+		return response(500, Record{"message": "falha de configuração"}), nil
+	}
+	db := DynamoStore{DB: dynamodb.New(sess)}
+	role, e := db.Get(ctx, env("ROLE_TABLE_NAME", "mundocolore-role"), user, "")
+	if e != nil {
+		log.Print("role lookup: ", e)
+		return response(500, Record{"message": "falha ao verificar acesso"}), nil
+	}
+	if role == nil || role["active"] != true || str(role, "deactivated_at") != "" {
+		return response(403, Record{"message": "acesso restrito ao administrador"}), nil
+	}
+	s := Service{DB: db, Invoices: env("DANFE_TABLE_NAME", "mundocolore-danfe"), Orders: env("MANUAL_ORDERS_TABLE_NAME", "mundocolore-orders-manual"), Customers: env("MANUAL_CUSTOMERS_TABLE_NAME", "mundocolore-customers-manual"), Products: env("PRODUCTS_TABLE_NAME", "mundocolore-products")}
+	if bucket := os.Getenv("DOCUMENTS_BUCKET"); bucket != "" {
+		s.Documents = S3Documents{Client: s3.New(sess), Bucket: bucket}
+	}
+	return Serve(ctx, s, req, user), nil
+}
+
+func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, user string) events.APIGatewayProxyResponse {
+	path := strings.Trim(req.Path, "/")
+	p := strings.Split(path, "/")
+	if len(p) > 0 && p[0] == "prod" {
+		p = p[1:]
+	}
+	if len(p) == 0 {
+		return response(404, Record{"message": "rota não encontrada"})
+	}
+	q := req.QueryStringParameters
+	if q == nil {
+		q = map[string]string{}
+	}
+	limit := 50
+	if q["limit"] != "" {
+		n, e := strconv.Atoi(q["limit"])
+		if e != nil || n < 1 || n > 100 {
+			return response(400, Record{"message": "limit deve estar entre 1 e 100"})
+		}
+		limit = n
+	}
+	body := []byte(req.Body)
+	if req.IsBase64Encoded {
+		var e error
+		body, e = base64.StdEncoding.DecodeString(req.Body)
+		if e != nil {
+			return response(400, Record{"message": "corpo inválido"})
+		}
+	}
+	if len(body) > 3*1024*1024 {
+		return response(413, Record{"message": "arquivo excede o limite"})
+	}
+	var result Record
+	var err error
+	matched := false
+	if req.HTTPMethod == "GET" {
+		switch {
+		case len(p) == 3 && p[0] == "danfe" && p[2] == "document":
+			result, err = s.DocumentURL(ctx, p[1], q["type"])
+			matched = true
+		case len(p) == 2 && p[0] == "danfe" && p[1] == "fields":
+			result = Record{"version": "NFE-4.00", "fields": Dictionary()}
+			matched = true
+		case len(p) == 1 && (p[0] == "danfe" || p[0] == "orders-manual" || p[0] == "customers-manual"):
+			result, err = s.List(ctx, p[0], q, limit)
+			matched = true
+		case len(p) == 4 && p[0] == "danfe" && p[1] == "ean" && p[3] == "orders":
+			result, err = s.LookupEAN(ctx, p[2], q)
+			matched = true
+		case len(p) == 4 && p[0] == "orders-manual" && p[1] == "clients" && p[3] == "orders":
+			result, err = s.ClientOrders(ctx, p[2], q, limit)
+			matched = true
+		case len(p) == 2 && (p[0] == "danfe" || p[0] == "orders-manual" || p[0] == "customers-manual"):
+			result, err = s.Detail(ctx, p[0], p[1], q, limit)
+			matched = true
+		}
+	}
+	if req.HTTPMethod == "POST" && ((len(p) == 2 && p[0] == "danfe" && p[1] == "import-file") || (len(p) == 3 && p[0] == "orders-manual" && p[2] == "import-file")) {
+		var input ImportRequest
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		if p[0] == "danfe" {
+			result, err = s.ImportXML(ctx, input, user)
+		} else {
+			input.OrderID = p[1]
+			result, err = s.ImportCSV(ctx, input, user)
+		}
+		matched = true
+	}
+	if req.HTTPMethod == "POST" && len(p) == 3 && p[0] == "danfe" && p[2] == "pdf" {
+		var input ImportRequest
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		result, err = s.AttachPDF(ctx, p[1], input, user)
+		matched = true
+	}
+	if req.HTTPMethod == "POST" && len(p) == 1 && p[0] == "orders-manual" {
+		var input Record
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		result, err = s.CreateOrder(ctx, str(input, "name"), str(input, "collection_key"), user)
+		matched = true
+	}
+	if (req.HTTPMethod == "POST" && len(p) == 1 && p[0] == "customers-manual") || (req.HTTPMethod == "PATCH" && len(p) == 2 && p[0] == "customers-manual") {
+		var input Record
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		id := ""
+		if len(p) == 2 {
+			id = p[1]
+		}
+		result, err = s.SaveCustomer(ctx, id, input, user)
+		matched = true
+	}
+	if !matched {
+		return response(404, Record{"message": "rota não encontrada"})
+	}
+	if err != nil {
+		if errors.Is(err, ErrConflict) {
+			return response(409, Record{"message": err.Error()})
+		}
+		if _, ok := err.(interface{ Code() string }); ok {
+			log.Print("DynamoDB: ", err)
+			return response(500, Record{"message": "falha ao acessar os dados; tente novamente"})
+		}
+		return response(400, Record{"message": err.Error()})
+	}
+	return response(200, result)
+}
+
+// Dictionary is shared with the DynamoDB seed so descriptions stay consistent.
+//
+//go:embed fields.json
+var dictionaryJSON []byte
+
+func Dictionary() Record {
+	var fields Record
+	_ = json.Unmarshal(dictionaryJSON, &fields)
+	return fields
+}
