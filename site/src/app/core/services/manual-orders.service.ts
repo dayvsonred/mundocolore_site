@@ -34,6 +34,14 @@ export interface ManualRecord {
   color: string;
   size: string;
   value_cents: number;
+  cost_price_cents?: number;
+  sale_price_cents?: number;
+  spread_percent?: number;
+  price_source?: string;
+  price_invoice_key?: string;
+  installments?: number;
+  bipado: boolean;
+  bipado_at: string;
   cEAN: string;
   cProd: string;
   xProd: string;

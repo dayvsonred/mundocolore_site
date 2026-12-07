@@ -19,6 +19,8 @@ import (
 var ErrConflict = errors.New("registro já existe ou importação em andamento; aguarde e tente novamente")
 
 type Store interface {
+	Atomic(context.Context, []Change) error
+	BatchGet(context.Context, string, []Record) ([]Record, error)
 	Get(context.Context, string, string, string) (Record, error)
 	Put(context.Context, string, Record, bool) error
 	BatchPut(context.Context, string, []Record) error
@@ -27,6 +29,93 @@ type Store interface {
 	Finish(context.Context, string, Record, string) error
 }
 type DynamoStore struct{ DB dynamodbiface.DynamoDBAPI }
+
+// Revision checks protect reservations and make audit+state changes indivisible.
+type Change struct {
+	Table    string
+	Item     Record
+	Create   bool
+	Revision int64
+}
+
+func revision(r Record) int64 {
+	switch v := r["revision"].(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case float64:
+		return int64(v)
+	}
+	return 0
+}
+func (s DynamoStore) Atomic(ctx context.Context, changes []Change) error {
+	writes := []*dynamodb.TransactWriteItem{}
+	for _, c := range changes {
+		item, e := dynamodbattribute.MarshalMap(c.Item)
+		if e != nil {
+			return e
+		}
+		p := &dynamodb.Put{TableName: aws.String(c.Table), Item: item}
+		if c.Create {
+			p.ConditionExpression = aws.String("attribute_not_exists(pk)")
+		} else {
+			p.ConditionExpression = aws.String("attribute_exists(pk) AND #r = :r")
+			if c.Revision == 0 {
+				p.ConditionExpression = aws.String("attribute_exists(pk) AND (attribute_not_exists(#r) OR #r = :r)")
+			}
+			p.ExpressionAttributeNames = map[string]*string{"#r": aws.String("revision")}
+			p.ExpressionAttributeValues = map[string]*dynamodb.AttributeValue{":r": {N: aws.String(strconv.FormatInt(c.Revision, 10))}}
+		}
+		writes = append(writes, &dynamodb.TransactWriteItem{Put: p})
+	}
+	_, e := s.DB.TransactWriteItemsWithContext(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: writes})
+	if a, ok := e.(*dynamodb.TransactionCanceledException); ok {
+		for _, r := range a.CancellationReasons {
+			if aws.StringValue(r.Code) == "ConditionalCheckFailed" {
+				return ErrConflict
+			}
+		}
+	}
+	return conditional(e)
+}
+func (s DynamoStore) BatchGet(ctx context.Context, table string, keys []Record) ([]Record, error) {
+	out := []Record{}
+	for start := 0; start < len(keys); start += 100 {
+		end := start + 100
+		if end > len(keys) {
+			end = len(keys)
+		}
+		kk := []map[string]*dynamodb.AttributeValue{}
+		for _, k := range keys[start:end] {
+			kk = append(kk, key(str(k, "pk"), str(k, "sk")))
+		}
+		pending := map[string]*dynamodb.KeysAndAttributes{table: {Keys: kk, ConsistentRead: aws.Bool(true)}}
+		for attempt := 0; len(pending) > 0; attempt++ {
+			r, e := s.DB.BatchGetItemWithContext(ctx, &dynamodb.BatchGetItemInput{RequestItems: pending})
+			if e != nil {
+				return nil, e
+			}
+			var rows []Record
+			if e = dynamodbattribute.UnmarshalListOfMaps(r.Responses[table], &rows); e != nil {
+				return nil, e
+			}
+			out = append(out, rows...)
+			pending = r.UnprocessedKeys
+			if len(pending) > 0 {
+				if attempt >= 6 {
+					return nil, fmt.Errorf("banco ocupado; tente novamente")
+				}
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(time.Duration(attempt+1) * 50 * time.Millisecond):
+				}
+			}
+		}
+	}
+	return out, nil
+}
 
 func (s DynamoStore) BatchPut(ctx context.Context, table string, rows []Record) error {
 	for start := 0; start < len(rows); start += 25 {
@@ -108,6 +197,9 @@ func (s DynamoStore) Page(ctx context.Context, table, index, pk, prefix string, 
 	if index != "" {
 		pkName = index + "pk"
 		skName = index + "sk"
+	}
+	if index == "product-id" {
+		pkName, skName = "product_id", "id"
 	}
 	in := &dynamodb.QueryInput{TableName: aws.String(table), KeyConditionExpression: aws.String("#p = :p"), ExpressionAttributeNames: map[string]*string{"#p": aws.String(pkName)}, ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{":p": {S: aws.String(pk)}}, Limit: aws.Int64(int64(limit)), ScanIndexForward: aws.Bool(false)}
 	if prefix != "" {

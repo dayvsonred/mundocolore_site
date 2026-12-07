@@ -20,16 +20,17 @@ resource "aws_iam_role_policy_attachment" "logs" {
 }
 locals {
   table_prefix = "arn:aws:dynamodb:sa-east-1:${data.aws_caller_identity.current.account_id}:table"
-  tables       = ["mundocolore-danfe", "mundocolore-orders-manual", "mundocolore-customers-manual"]
-  routes       = toset(["danfe", "orders-manual", "customers-manual"])
+  tables       = ["mundocolore-danfe", "mundocolore-orders-manual", "mundocolore-customers-manual", "mundocolore-log"]
+  routes       = toset(["danfe", "orders-manual", "customers-manual", "printing", "public-orders"])
 }
 resource "aws_iam_role_policy" "data" {
   role = aws_iam_role.lambda.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:BatchWriteItem", "dynamodb:Query"], Resource = flatten([for table in local.tables : ["${local.table_prefix}/${table}", "${local.table_prefix}/${table}/index/*"]]) },
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:BatchWriteItem", "dynamodb:BatchGetItem", "dynamodb:Query"], Resource = flatten([for table in local.tables : ["${local.table_prefix}/${table}", "${local.table_prefix}/${table}/index/*"]]) },
       { Effect = "Allow", Action = ["dynamodb:GetItem"], Resource = ["${local.table_prefix}/mundocolore-products", "${local.table_prefix}/mundocolore-role"] },
+      { Effect = "Allow", Action = ["dynamodb:Query"], Resource = ["${local.table_prefix}/mundocolore-products/index/product-id-index"] },
       { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = ["${aws_s3_bucket.documents.arn}/notes/*"] }
     ]
   })
@@ -55,6 +56,8 @@ resource "aws_lambda_function" "danfe" {
       MANUAL_CUSTOMERS_TABLE_NAME = "mundocolore-customers-manual"
       PRODUCTS_TABLE_NAME         = "mundocolore-products"
       ROLE_TABLE_NAME             = "mundocolore-role"
+      LOG_TABLE_NAME              = "mundocolore-log"
+      SITE_URL                    = "https://mundocolorestore.com"
       DOCUMENTS_BUCKET            = aws_s3_bucket.documents.id
     }
   }

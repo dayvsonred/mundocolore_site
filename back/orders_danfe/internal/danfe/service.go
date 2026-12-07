@@ -16,6 +16,7 @@ type Service struct {
 	DB                                    Store
 	Invoices, Orders, Customers, Products string
 	Documents                             DocumentStore
+	Logs, SiteURL                         string
 }
 type ImportRequest struct {
 	Filename          string            `json:"filename"`
@@ -105,6 +106,21 @@ func (s Service) ImportXML(ctx context.Context, req ImportRequest, user string) 
 	if e != nil {
 		return nil, e
 	}
+	spread, e := spreadBPS(c["spread_default_percent"])
+	if e != nil {
+		return nil, e
+	}
+	for _, item := range inv.Items {
+		cost, err := xmlCost(str(item, "vUnCom"))
+		if err != nil {
+			return nil, fmt.Errorf("item %s: %w", str(item, "nItem"), err)
+		}
+		source := "danfe_xml"
+		if strings.TrimSpace(str(item, "vUnCom")) == "" {
+			source = "none"
+		}
+		merge(item, priceFields(cost, spread, source))
+	}
 	if req.OrderID != "" {
 		o, err := s.DB.Get(ctx, s.Orders, "ORDER#"+req.OrderID, "META")
 		if err != nil {
@@ -128,6 +144,8 @@ func (s Service) ImportXML(ctx context.Context, req ImportRequest, user string) 
 		return Record{"key": inv.Key, "already_imported": true, "item_count": len(inv.Items)}, nil
 	}
 	meta := merge(record("NFE#"+inv.Key, "META", "invoice"), collectionFields(c))
+	meta["spread_percent"] = float64(spread) / 100
+	meta["installments"] = 3
 	merge(meta, Record{"key": inv.Key, "header": inv.Header, "warnings": inv.Warnings, "filename": req.Filename, "content_hash": digest(b), "order_id": req.OrderID, "created_by": user, "item_count": len(inv.Items), "g1pk": "INVOICES", "g1sk": now() + "#" + inv.Key})
 	owner := newID()
 	if e = s.DB.Acquire(ctx, s.Invoices, meta, owner); e != nil {
@@ -206,6 +224,23 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 	if previous != nil && str(previous, "status") == "complete" {
 		return Record{"import_id": id, "already_imported": true, "row_count": len(p.Rows)}, nil
 	}
+	prices := s.prices(ctx)
+	rowPrices := make([]Record, len(p.Rows))
+	for n := range p.Rows {
+		row := &p.Rows[n]
+		priced, err := prices.manual(Record{"collection_key": str(o, "collection_key"), "order_id": req.OrderID,
+			"code": row.Code, "size": row.Size, "color": row.Color, "value_cents": row.ValueCents})
+		if err != nil {
+			return nil, err
+		}
+		row.CostPriceCents, row.SalePriceCents = cents(priced, "cost_price_cents"), cents(priced, "sale_price_cents")
+		row.SpreadPercent, row.PriceSource = priced["spread_percent"].(float64), str(priced, "price_source")
+		rowPrices[n] = Record{"cost_price_cents": row.CostPriceCents, "sale_price_cents": row.SalePriceCents,
+			"spread_percent": row.SpreadPercent, "price_source": row.PriceSource}
+		if key := str(priced, "price_invoice_key"); key != "" {
+			rowPrices[n]["price_invoice_key"] = key
+		}
+	}
 	candidates := map[string][]Record{}
 	resolutions := map[string]string{}
 	unresolved := []string{}
@@ -272,7 +307,7 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 	}
 	createdClients := map[string]bool{}
 	orderRows := []Record{}
-	for _, row := range p.Rows {
+	for n, row := range p.Rows {
 		cid := resolutions[row.Client]
 		if !createdClients[cid] && (req.ClientResolutions[row.Client] == "" || req.ClientResolutions[row.Client] == "new") {
 			c := customerRecord(cid, row.Client, user)
@@ -285,6 +320,7 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 		}
 		r := record("ORDER#"+req.OrderID, fmt.Sprintf("ITEM#%s#%06d", id, row.Line), "manual_item")
 		merge(r, Record{"id": id + fmt.Sprintf("-%06d", row.Line), "order_id": req.OrderID, "order_name": str(o, "name"), "import_id": id, "line": row.Line, "client_id": cid, "client_name": row.Client, "original_client": row.OriginalClient, "code": row.Code, "color": row.Color, "size": row.Size, "value": row.Value, "value_cents": row.ValueCents, "quantity": 1, "notes": row.Notes, "source": "manual_csv", "collection_key": str(o, "collection_key"), "brand": str(o, "brand"), "year": str(o, "year"), "collection": str(o, "collection"), "g2pk": "CLIENT#" + cid, "g2sk": req.OrderID + "#" + id + fmt.Sprintf("#%06d", row.Line), "g3pk": "VARIANT#" + str(o, "collection_key") + "#" + variant(row.Code, row.Size, row.Color), "g3sk": req.OrderID + "#" + id + fmt.Sprintf("#%06d", row.Line)})
+		merge(r, rowPrices[n])
 		orderRows = append(orderRows, r)
 	}
 	if e = s.DB.BatchPut(ctx, s.Orders, orderRows); e != nil {
@@ -391,11 +427,20 @@ func (s Service) List(ctx context.Context, kind string, q map[string]string, lim
 		return nil, e
 	}
 	out := []Record{}
+	prices := s.prices(ctx)
 	for _, r := range rows {
 		if kind == "danfe" && str(r, "status") != "complete" {
 			continue
 		}
 		if matches(r, q) {
+			if kind == "danfe" {
+				r["installments"] = installmentCount(r["installments"])
+				spread, err := prices.invoiceSpread(r)
+				if err != nil {
+					return nil, err
+				}
+				r["spread_percent"] = float64(spread) / 100
+			}
 			out = append(out, public(r))
 		}
 	}
@@ -406,7 +451,8 @@ func (s Service) invoiceMatches(ctx context.Context, r Record) ([]Record, error)
 	if e != nil {
 		return nil, e
 	}
-	// A normalized numeric color can collide. Resolve only a single original cProd.
+	// Numeric size padding is equivalent. Keep the supplier, style and original
+	// color distinct so genuinely ambiguous products still remain unresolved.
 	products := map[string]bool{}
 	out := []Record{}
 	for _, i := range rows {
@@ -420,7 +466,7 @@ func (s Service) invoiceMatches(ctx context.Context, r Record) ([]Record, error)
 		if oid := str(h, "order_id"); oid != "" && oid != str(r, "order_id") {
 			continue
 		}
-		products[str(i, "cProd")] = true
+		products[productIdentity(str(i, "cProd"))] = true
 		out = append(out, public(i))
 	}
 	if len(products) > 1 {
@@ -464,16 +510,30 @@ func (s Service) Detail(ctx context.Context, kind, id string, q map[string]strin
 		}
 	}
 	out := []Record{}
+	prices := s.prices(ctx)
+	if kind == "danfe" {
+		prices.invoices[id] = h
+		h["installments"] = installmentCount(h["installments"])
+		spread, err := prices.invoiceSpread(h)
+		if err != nil {
+			return nil, err
+		}
+		h["spread_percent"] = float64(spread) / 100
+	}
 	for _, r := range rows {
 		if q["client_id"] != "" && str(r, "client_id") != q["client_id"] {
 			continue
 		}
 		v := public(r)
 		if kind != "danfe" {
-			v["invoices"], e = s.invoiceMatches(ctx, r)
-			if e != nil {
-				return nil, e
-			}
+			v, e = prices.manual(r)
+		} else {
+			var fields Record
+			fields, e = prices.invoiceFields(r, h)
+			merge(v, fields)
+		}
+		if e != nil {
+			return nil, e
 		}
 		out = append(out, v)
 	}
@@ -508,14 +568,36 @@ func (s Service) ClientOrders(ctx context.Context, id string, q map[string]strin
 		return nil, e
 	}
 	out := []Record{}
+	prices := s.prices(ctx)
+	installmentsByOrder := map[string]int64{}
 	for _, r := range rows {
 		if matches(r, q) {
-			out = append(out, public(r))
+			v, err := prices.manual(r)
+			if err != nil {
+				return nil, err
+			}
+			oid := str(r, "order_id")
+			n, ok := installmentsByOrder[oid]
+			if !ok {
+				allRows, e := s.clientOrderRows(ctx, oid, id)
+				if e != nil {
+					return nil, e
+				}
+				n, e = s.receiptInstallments(ctx, oid, id, allRows)
+				if e != nil {
+					return nil, e
+				}
+				installmentsByOrder[oid] = n
+			}
+			v["installments"] = n
+			out = append(out, v)
 		}
 	}
 	return Record{"client": public(client), "items": out, "next_cursor": next}, nil
 }
 func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string) (Record, error) {
+	prices := s.prices(ctx)
+	linkedCache := map[string][]Record{}
 	if !validEAN(ean) {
 		return nil, fmt.Errorf("código de barras inválido")
 	}
@@ -546,11 +628,15 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 			if h == nil || str(h, "status") != "complete" {
 				continue
 			}
-			products = append(products, public(i))
-			if str(i, "variant") == "" {
+			fields, err := prices.invoiceFields(i, h)
+			if err != nil {
+				return nil, err
+			}
+			products = append(products, merge(public(i), fields))
+			if str(i, "code") == "" || str(i, "size") == "" || str(i, "color") == "" {
 				continue
 			}
-			rows, err := all(ctx, s.DB, s.Orders, "g3", "VARIANT#"+str(i, "collection_key")+"#"+str(i, "variant"), "")
+			rows, err := all(ctx, s.DB, s.Orders, "g3", "VARIANT#"+str(i, "collection_key")+"#"+variant(str(i, "code"), str(i, "size"), str(i, "color")), "")
 			if err != nil {
 				return nil, err
 			}
@@ -569,9 +655,15 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 				if seenOrders[rk] {
 					continue
 				}
-				linked, er := s.invoiceMatches(ctx, r)
-				if er != nil {
-					return nil, er
+				ck := str(r, "collection_key") + "#" + str(r, "order_id") + "#" + variant(str(r, "code"), str(r, "size"), str(r, "color"))
+				linked, ok := linkedCache[ck]
+				if !ok {
+					var er error
+					linked, er = s.invoiceMatches(ctx, r)
+					if er != nil {
+						return nil, er
+					}
+					linkedCache[ck] = linked
 				}
 				same := false
 				for _, v := range linked {
@@ -596,7 +688,11 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 					c = Record{"client": public(customer), "items": []Record{}, "quantity": 0}
 					clients[cid] = c
 				}
-				c["items"] = append(c["items"].([]Record), public(r))
+				priced, er := prices.manual(r)
+				if er != nil {
+					return nil, er
+				}
+				c["items"] = append(c["items"].([]Record), priced)
 				c["quantity"] = c["quantity"].(int) + 1
 			}
 		}

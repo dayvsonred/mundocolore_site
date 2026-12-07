@@ -169,6 +169,7 @@ prompt.txt
 !*.env.example
 !*.env.sample
 **/.jwt
+**/mundocolore-auth.bin
 **/.mailjet_api_key
 **/.google_key
 **/.chave_brevo_api_key

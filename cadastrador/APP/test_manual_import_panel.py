@@ -86,6 +86,25 @@ class ManualImportPanelTest(unittest.TestCase):
         d.invalidate_preview()
         self.assertFalse(d.send.isEnabled())
 
+    def test_effective_xml_cost_and_sale_are_shown_beside_original_csv_value(self):
+        d = self.dialog("csv", lambda path, **kwargs: {"items": [], "next_cursor": ""})
+        d.show_preview({"preview": {"total_rows": 1, "rows": [{"line": 2, "client": "MARIA", "code": "47107",
+            "value": "999,00", "cost_price_cents": 8490, "sale_price_cents": 11037, "spread_percent": 30}],
+            "clients": ["MARIA"], "errors": [], "repeated_rows": 0}})
+        self.assertEqual(d.table.item(0, 5).text(), "999,00")
+        self.assertEqual(d.table.item(0, 6).text(), "R$ 84,90")
+        self.assertEqual(d.table.item(0, 7).text(), "R$ 110,37")
+        self.assertIn("prioridade", d.details.toPlainText())
+
+    def test_xml_preview_shows_fiscal_value_cost_and_calculated_sale(self):
+        d = self.dialog("xml", lambda path, **kwargs: {"items": [], "next_cursor": ""})
+        d.show_preview({"invoice": {"key": "123", "header": {}, "warnings": [], "items": [{
+            "cProd": "1404.47107.P.000106", "vUnCom": "84.9000000000", "cost_price_cents": 8490,
+            "sale_price_cents": 11037, "spread_percent": 30}]}})
+        self.assertEqual(d.table.item(0, 4).text(), "84.9000000000")
+        self.assertEqual(d.table.item(0, 5).text(), "R$ 84,90")
+        self.assertEqual(d.table.item(0, 6).text(), "R$ 110,37")
+
 
 if __name__ == "__main__":
     unittest.main()

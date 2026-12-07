@@ -1,6 +1,7 @@
 # Isolated resources: existing checkout tables keep their keys and configuration.
 locals {
   manual_tables = {
+    log       = { name = "mundocolore-log", indexes = ["g1", "g2"] }
     danfe     = { name = "mundocolore-danfe", indexes = ["g1", "g2", "g3"] }
     orders    = { name = "mundocolore-orders-manual", indexes = ["g1", "g2", "g3"] }
     customers = { name = "mundocolore-customers-manual", indexes = ["g1", "g2"] }

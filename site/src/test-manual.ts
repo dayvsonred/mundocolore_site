@@ -6,3 +6,4 @@ import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@ang
 getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
 import './app/features/account/manual-admin/manual-admin.component.spec';
 import './app/core/services/manual-orders.service.spec';
+import './app/features/public-order/public-order.spec';

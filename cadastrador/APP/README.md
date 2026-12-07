@@ -14,6 +14,14 @@ Clientes novos ficam como rascunho, editáveis no menu **Clientes manuais** do s
 Possíveis clientes existentes exigem escolha explícita para evitar misturar homônimos.
 O PDF pode ser anexado no menu **Notas DANFE** após a importação do XML.
 
+A prévia mostra **Preço de custo**, **Valor de venda** e **Spread (%)**. O custo
+usa `prod/vUnCom` do XML com prioridade, mesmo quando zero. Na ausência da tag,
+usa `VALOR` do CSV; sem ambos, zero. A coluna `VALOR` é opcional no CSV e seu
+conteúdo não substitui o custo do XML. A venda é o custo acrescido do spread da
+coleção ou da nota vinculada. Exemplo: R$ 84,90 com 30% = R$ 110,37.
+O botão **Atualizar spread** em **Notas DANFE** no site altera o percentual de
+um arquivo específico e atualiza os preços de venda dos pedidos vinculados.
+
 Consulte contratos, limites e publicação em [orders_danfe](../../back/orders_danfe/README.md).
 
 ## Como instalar

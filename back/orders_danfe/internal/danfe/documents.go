@@ -53,7 +53,9 @@ func (s Service) AttachPDF(ctx context.Context, key string, req ImportRequest, u
 	h["pdf_filename"] = req.Filename
 	h["updated_by"] = user
 	h["updated_at"] = now()
-	if e = s.DB.Put(ctx, s.Invoices, h, false); e != nil {
+	oldRevision := revision(h)
+	h["revision"] = oldRevision + 1
+	if e = s.DB.Atomic(ctx, []Change{{Table: s.Invoices, Item: h, Revision: oldRevision}}); e != nil {
 		return nil, e
 	}
 	return Record{"attached": true}, nil

@@ -50,6 +50,9 @@ class LabelRenderer:
         return result.resize((modules * scale, modules * scale), Image.Resampling.NEAREST)
 
     def render(self, label: Label) -> Image.Image:
+        if getattr(label, 'is_online', False):
+            from src.application.services.online_rendering import render_online
+            return render_online(self, label)
         label.validate()
         image = Image.new("1", (self.WIDTH, 1800), 1)
         draw = ImageDraw.Draw(image)

@@ -33,6 +33,15 @@ func HandleRequest(ctx context.Context, req events.APIGatewayProxyRequest) (even
 	if req.HTTPMethod == "OPTIONS" {
 		return response(200, Record{}), nil
 	}
+	publicPath := strings.TrimPrefix(strings.Trim(req.Path, "/"), "prod/")
+	if req.HTTPMethod == "GET" && len(strings.Split(publicPath, "/")) == 2 && strings.HasPrefix(publicPath, "public-orders/") {
+		sess, e := session.NewSession(&aws.Config{Region: aws.String(env("AWS_REGION", "sa-east-1"))})
+		if e != nil {
+			return response(503, Record{"message": "consulta indisponível"}), nil
+		}
+		s := Service{DB: DynamoStore{DB: dynamodb.New(sess)}, Logs: env("LOG_TABLE_NAME", "mundocolore-log"), Orders: env("MANUAL_ORDERS_TABLE_NAME", "mundocolore-orders-manual")}
+		return Serve(ctx, s, req, ""), nil
+	}
 	secret := os.Getenv("JWT_SECRET")
 	if len(secret) < 32 {
 		return response(500, Record{"message": "autenticação não configurada"}), nil
@@ -77,6 +86,8 @@ func HandleRequest(ctx context.Context, req events.APIGatewayProxyRequest) (even
 		return response(403, Record{"message": "acesso restrito ao administrador"}), nil
 	}
 	s := Service{DB: db, Invoices: env("DANFE_TABLE_NAME", "mundocolore-danfe"), Orders: env("MANUAL_ORDERS_TABLE_NAME", "mundocolore-orders-manual"), Customers: env("MANUAL_CUSTOMERS_TABLE_NAME", "mundocolore-customers-manual"), Products: env("PRODUCTS_TABLE_NAME", "mundocolore-products")}
+	s.Logs = env("LOG_TABLE_NAME", "mundocolore-log")
+	s.SiteURL = env("SITE_URL", "https://mundocolorestore.com")
 	if bucket := os.Getenv("DOCUMENTS_BUCKET"); bucket != "" {
 		s.Documents = S3Documents{Client: s3.New(sess), Bucket: bucket}
 	}
@@ -114,6 +125,9 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 	}
 	if len(body) > 3*1024*1024 {
 		return response(413, Record{"message": "arquivo excede o limite"})
+	}
+	if p[0] == "printing" || p[0] == "public-orders" {
+		return printingRoute(ctx, s, req, p, q, body, user, limit)
 	}
 	var result Record
 	var err error
@@ -159,6 +173,28 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 			return response(400, Record{"message": "JSON inválido"})
 		}
 		result, err = s.AttachPDF(ctx, p[1], input, user)
+		matched = true
+	}
+	if req.HTTPMethod == "POST" && len(p) == 3 && p[0] == "danfe" && p[2] == "spread" {
+		var input struct {
+			SpreadPercent *float64 `json:"spread_percent"`
+		}
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		result, err = s.UpdateInvoiceSpread(ctx, p[1], input.SpreadPercent, user)
+		matched = true
+	}
+	if req.HTTPMethod == "PATCH" && ((len(p) == 3 && p[0] == "danfe" && p[2] == "installments") || (len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "receipt-settings")) {
+		var input Record
+		if json.Unmarshal(body, &input) != nil {
+			return response(400, Record{"message": "JSON inválido"})
+		}
+		if p[0] == "danfe" {
+			result, err = s.UpdateInvoiceInstallments(ctx, p[1], input, user)
+		} else {
+			result, err = s.SaveReceiptSettings(ctx, p[1], p[3], input, user)
+		}
 		matched = true
 	}
 	if req.HTTPMethod == "POST" && len(p) == 1 && p[0] == "orders-manual" {

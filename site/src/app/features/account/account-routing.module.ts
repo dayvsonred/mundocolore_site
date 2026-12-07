@@ -15,6 +15,7 @@ import { ChangePasswordComponent } from './change-password/change-password.compo
 import { AdminAnalyticsComponent } from './admin-analytics/admin-analytics.component';
 import { AdminEmailsComponent } from './admin-emails/admin-emails.component';
 import { ManualAdminComponent } from './manual-admin/manual-admin.component';
+import { PrintingAdminComponent } from './printing-admin/printing-admin.component';
 
 const routes: Routes = [
   {
@@ -35,6 +36,7 @@ const routes: Routes = [
       { path: 'lista-usuarios', component: AdminUsersComponent, canActivate: [AdminGuard] },
       { path: 'lista-pedidos', component: AdminOrdersComponent, canActivate: [AdminGuard] },
       { path: 'pedidos-manuais', component: ManualAdminComponent, canActivate: [AdminGuard], data: { view: 'orders-manual' } },
+      { path: 'verificacoes-impressoes', component: PrintingAdminComponent, canActivate: [AdminGuard] },
       { path: 'clientes-manuais', component: ManualAdminComponent, canActivate: [AdminGuard], data: { view: 'customers-manual' } },
       { path: 'notas-danfe', component: ManualAdminComponent, canActivate: [AdminGuard], data: { view: 'danfe' } },
       { path: 'pedidos-pagamentos', component: AdminOrderPaymentsComponent, canActivate: [AdminGuard] },

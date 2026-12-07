@@ -253,9 +253,12 @@ class ManualImportDialog(QDialog):
             preview = result.get("preview", {})
             rows = preview.get("rows", [])
             columns = [("line", "Linha"), ("client", "Cliente"), ("code", "Roupa"), ("color", "Cor"),
-                       ("size", "Tamanho"), ("value", "Valor"), ("notes", "Observação")]
+                       ("size", "Tamanho"), ("value", "Valor CSV"), ("cost_price_cents", "Preço de custo"),
+                       ("sale_price_cents", "Valor de venda"), ("spread_percent", "Spread (%)"), ("notes", "Observação")]
             self.status.setText(f"{preview.get('total_rows', len(rows))} linhas · {len(rows)} válidas · {len(preview.get('clients', []))} clientes · {preview.get('repeated_rows', 0)} repetições preservadas")
-            defaults = "Tamanho vazio, nulo ou zero: U (tamanho único). Preço vazio ou nulo: 0."
+            defaults = ("Tamanho vazio, nulo ou zero: U (tamanho único). "
+                        "Custo: vUnCom do DANFE-XML tem prioridade sobre o valor do CSV; sem ambos, 0. "
+                        "Venda = custo + spread da coleção ou da nota vinculada.")
             self.details.setPlainText(defaults + "\n" + ("\n".join(preview.get("errors", [])) or "Novos clientes serão criados como rascunho. Revise os cadastros existentes abaixo."))
             for name, candidates in result.get("client_candidates", {}).items():
                 if not candidates:
@@ -267,13 +270,18 @@ class ManualImportDialog(QDialog):
                 self.resolutions[name] = combo; self.candidate_form.addRow(name, combo)
         else:
             invoice = result.get("invoice", {}); rows = invoice.get("items", [])
-            columns = [("cProd", "Produto"), ("xProd", "Descrição"), ("cEAN", "EAN"), ("qCom", "Quantidade"), ("vUnCom", "Valor unitário")]
+            columns = [("cProd", "Produto"), ("xProd", "Descrição"), ("cEAN", "EAN"), ("qCom", "Quantidade"),
+                       ("vUnCom", "vUnCom (XML)"), ("cost_price_cents", "Preço de custo"),
+                       ("sale_price_cents", "Valor de venda"), ("spread_percent", "Spread (%)")]
             self.status.setText(f"Nota {invoice.get('key', '')} · {len(rows)} itens")
             self.details.setPlainText(json.dumps(invoice.get("header", {}), ensure_ascii=False, indent=2) + "\n" + "\n".join(invoice.get("warnings", [])))
         self.table.setColumnCount(len(columns)); self.table.setHorizontalHeaderLabels([label for _, label in columns]); self.table.setRowCount(len(rows))
         for i, row in enumerate(rows):
             for j, (key, _) in enumerate(columns):
-                self.table.setItem(i, j, QTableWidgetItem(str(row.get(key, ""))))
+                value = row.get(key, "")
+                if key in ("cost_price_cents", "sale_price_cents") and value != "":
+                    value = f"R$ {int(value) // 100},{int(value) % 100:02d}"
+                self.table.setItem(i, j, QTableWidgetItem(str(value)))
         self.table.resizeColumnsToContents(); self.update_ready()
 
     def update_ready(self, *_):

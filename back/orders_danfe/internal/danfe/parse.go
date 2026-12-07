@@ -46,7 +46,22 @@ func numericCode(s string) string {
 	return s
 }
 func variant(code, size, color string) string {
-	return normalized(code) + "#" + normalizedSize(size) + "#" + numericCode(color)
+	return normalized(code) + "#" + sizeKey(size) + "#" + numericCode(color)
+}
+
+// Compare numeric sizes without padding while preserving the original display
+// value and every fiscal tag (e.g. XML size 01 matches CSV size 1).
+func sizeKey(size string) string {
+	return numericCode(normalizedSize(size))
+}
+
+func productIdentity(code string) string {
+	parts := strings.Split(code, ".")
+	if len(parts) == 4 {
+		parts[2] = sizeKey(parts[2])
+		return strings.Join(parts, ".")
+	}
+	return code
 }
 
 // Money is stored in cents. Never pass currency through floating point arithmetic.
@@ -76,15 +91,19 @@ func money(s string) (int64, error) {
 }
 
 type CSVLine struct {
-	Line           int    `json:"line"`
-	Code           string `json:"code"`
-	Color          string `json:"color"`
-	Size           string `json:"size"`
-	Value          string `json:"value"`
-	ValueCents     int64  `json:"value_cents"`
-	Client         string `json:"client"`
-	OriginalClient string `json:"original_client"`
-	Notes          string `json:"notes"`
+	Line           int     `json:"line"`
+	Code           string  `json:"code"`
+	Color          string  `json:"color"`
+	Size           string  `json:"size"`
+	Value          string  `json:"value"`
+	ValueCents     int64   `json:"value_cents"`
+	CostPriceCents int64   `json:"cost_price_cents"`
+	SalePriceCents int64   `json:"sale_price_cents"`
+	SpreadPercent  float64 `json:"spread_percent"`
+	PriceSource    string  `json:"price_source"`
+	Client         string  `json:"client"`
+	OriginalClient string  `json:"original_client"`
+	Notes          string  `json:"notes"`
 }
 type CSVPreview struct {
 	TotalRows    int       `json:"total_rows"`
@@ -138,7 +157,7 @@ func ParseCSV(b []byte) (CSVPreview, error) {
 			idx[h] = i
 		}
 	}
-	for _, k := range []string{"COD ROUPA", "COD COR", "TAMANHO", "VALOR", "CLIENTE"} {
+	for _, k := range []string{"COD ROUPA", "COD COR", "TAMANHO", "CLIENTE"} {
 		if _, ok := idx[k]; !ok {
 			return p, fmt.Errorf("coluna obrigatória ausente: %s", k)
 		}
@@ -161,8 +180,8 @@ func ParseCSV(b []byte) (CSVPreview, error) {
 			return p, fmt.Errorf("limite de 5000 linhas por arquivo")
 		}
 		get := func(k string) string {
-			i := idx[k]
-			if i < len(row) {
+			i, exists := idx[k]
+			if exists && i < len(row) {
 				return strings.TrimSpace(row[i])
 			}
 			return ""
@@ -192,7 +211,7 @@ func ParseCSV(b []byte) (CSVPreview, error) {
 		for i, value := range row {
 			used := false
 			for _, k := range []string{"COD ROUPA", "COD COR", "TAMANHO", "VALOR", "CLIENTE"} {
-				if idx[k] == i {
+				if column, exists := idx[k]; exists && column == i {
 					used = true
 				}
 			}

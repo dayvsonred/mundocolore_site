@@ -24,6 +24,7 @@ class EscPosEncoder:
         self.renderer = renderer
 
     def encode(self, label: Label, mode: str = "raster", image=None) -> bytes:
+        if getattr(label, 'is_online', False): mode = 'raster'
         label.validate()
         init = b"\x1b@\x1bt\x10\x1dW\x80\x01"
         if mode == "raster":

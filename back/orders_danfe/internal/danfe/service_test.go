@@ -22,6 +22,34 @@ type memoryStore struct {
 	retry     bool
 }
 
+func (m *memoryStore) Atomic(ctx context.Context, changes []Change) error {
+	for _, c := range changes {
+		old, _ := m.Get(ctx, c.Table, str(c.Item, "pk"), str(c.Item, "sk"))
+		if (c.Create && old != nil) || (!c.Create && (old == nil || revision(old) != c.Revision)) {
+			return ErrConflict
+		}
+	}
+	for _, c := range changes {
+		if e := m.Put(ctx, c.Table, c.Item, false); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+func (m *memoryStore) BatchGet(ctx context.Context, table string, keys []Record) ([]Record, error) {
+	out := []Record{}
+	for _, k := range keys {
+		r, e := m.Get(ctx, table, str(k, "pk"), str(k, "sk"))
+		if e != nil {
+			return nil, e
+		}
+		if r != nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (m *memoryStore) BatchPut(ctx context.Context, table string, rows []Record) error {
 	for _, r := range rows {
 		if e := m.Put(ctx, table, r, false); e != nil {
@@ -61,6 +89,9 @@ func (m *memoryStore) Page(_ context.Context, t, index, pk, prefix string, limit
 	if index != "" {
 		p = index + "pk"
 		s = index + "sk"
+	}
+	if index == "product-id" {
+		p, s = "product_id", "id"
 	}
 	list := []Record{}
 	for k, r := range m.data {

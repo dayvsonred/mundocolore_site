@@ -6,6 +6,7 @@ import { AuthGuard } from './core/guards/auth.guard';
 import { AnalyticsService } from './core/services/analytics.service';
 
 const appRoutes: Routes = [
+  { path: 'pedido-publico', loadChildren: () => import('./features/public-order/public-order.module').then(m => m.PublicOrderModule) },
   {
     path: '',
     redirectTo: 'home',
@@ -76,6 +77,7 @@ export class AppRoutingModule {
       .subscribe((event) => {
         const url = event.urlAfterRedirects || event.url;
         const route = url.split('?')[0].split('#')[0] || '/home';
+        if (route.startsWith('/pedido-publico/')) return;
         this.analyticsService.trackPageView(route).subscribe();
       });
   }

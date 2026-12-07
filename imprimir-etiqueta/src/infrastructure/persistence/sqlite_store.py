@@ -20,6 +20,9 @@ class SQLiteStore:
                     status TEXT NOT NULL, message TEXT, spooler_id TEXT, artifact TEXT,
                     payload TEXT NOT NULL);
                 CREATE INDEX IF NOT EXISTS jobs_date ON jobs(requested_at DESC);
+                CREATE TABLE IF NOT EXISTS cloud_prints (
+                    id TEXT PRIMARY KEY, state TEXT NOT NULL, document TEXT NOT NULL,
+                    result TEXT NOT NULL DEFAULT '{}');
             ''')
             db.execute("UPDATE jobs SET status='interrupted', message=? WHERE status='pending'",
                        ('Aplicação interrompida; envio pode ter ocorrido. Verifique a fila antes de reimprimir.',))
@@ -73,7 +76,24 @@ class SQLiteStore:
             row = db.execute('SELECT payload FROM jobs WHERE id=?', (request_id,)).fetchone()
         if not row:
             raise ValueError('Solicitação não encontrada.')
-        return Label(**json.loads(row['payload']))
+        payload = json.loads(row['payload'])
+        if '_online_document' in payload:
+            from src.domain.entities.online_document import OnlineDocument
+            return OnlineDocument(payload['_online_document'])
+        return Label(**payload)
+
+    def cloud_rows(self):
+        with self.connection() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM cloud_prints WHERE state <> 'synced'")]
+
+    def cloud_begin(self, print_id, document):
+        with self.connection() as db:
+            cursor = db.execute("INSERT OR IGNORE INTO cloud_prints (id,state,document) VALUES (?,'sending',?)", (print_id,json.dumps(document,ensure_ascii=False)))
+            return cursor.rowcount == 1
+
+    def cloud_result(self, print_id, result, state='pending'):
+        with self.connection() as db:
+            db.execute('UPDATE cloud_prints SET state=?,result=? WHERE id=?',(state,json.dumps(result),print_id))
 
     def stats(self):
         with self.connection() as db:

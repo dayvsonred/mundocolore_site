@@ -15,6 +15,7 @@ from PIL import Image
 from src.domain.entities.label import Label, ean13_check_digit
 from src.domain.exceptions import PrinterError
 from src.presentation.components.widgets import BG, BLUE, INK, MUTED, BORDER, GREEN, RED, AMBER, button, card, heading, note
+from src.presentation.online_page import OnlinePageMixin
 
 
 STATUSES = {'': 'Todos os status', 'pending': 'Processando', 'sent_spooler': 'Enviado ao spooler',
@@ -24,10 +25,11 @@ FIELDS = [('first_name', 'Nome da cliente', 10), ('last_name', 'Sobrenome', 10),
           ('barcode', 'Código de barras', 13), ('qr_content', 'Conteúdo do QR Code', 500)]
 
 
-class DashboardApp(ctk.CTk):
+class DashboardApp(OnlinePageMixin, ctk.CTk):
     def __init__(self, controller, renderer, data_dir):
         super().__init__()
         self.controller, self.renderer, self.data_dir = controller, renderer, Path(data_dir)
+        self.init_online()
         self.title('Thermal Printer Dashboard')
         self.geometry('1220x940')
         self.minsize(1020, 700)
@@ -79,9 +81,10 @@ class DashboardApp(ctk.CTk):
         for variable in [*self.variables.values(), self.barcode_type]:
             variable.trace_add('write', self.schedule_preview)
         self.protocol('WM_DELETE_WINDOW', self.close)
-        self.show_page('Dashboard')
+        self.show_page('Mundo Colore')
         self.after(100, self.poll)
         self.after(150, self.refresh_devices)
+        self.after(350, self.restore_online)
 
     def build_sidebar(self):
         sidebar = ctk.CTkFrame(self, width=195, fg_color='#111E33', corner_radius=0)
@@ -89,7 +92,7 @@ class DashboardApp(ctk.CTk):
         sidebar.grid_propagate(False)
         ctk.CTkLabel(sidebar, text='▣  THERMAL', text_color='white', font=('Segoe UI', 21, 'bold')).pack(anchor='w', padx=20, pady=(29, 0))
         ctk.CTkLabel(sidebar, text='PRINTER DASHBOARD', text_color='#91A3BE', font=('Segoe UI', 10)).pack(anchor='w', padx=23, pady=(0, 34))
-        for page in ['Dashboard', 'Impressoras', 'Configuração da etiqueta', 'Histórico de impressões', 'Logs', 'Configurações']:
+        for page in ['Mundo Colore', 'Dashboard', 'Impressoras', 'Configuração da etiqueta', 'Histórico de impressões', 'Logs', 'Configurações']:
             widget = ctk.CTkButton(sidebar, text=page, anchor='w', height=43, width=175,
                                    fg_color='transparent', hover_color='#233651', corner_radius=7,
                                    font=('Segoe UI', 12), command=lambda p=page: self.show_page(p))
@@ -146,6 +149,7 @@ class DashboardApp(ctk.CTk):
         self.after(100, self.poll)
 
     def show_page(self, page):
+        if page != 'Mundo Colore': self.pause_online()
         self.current_page = page
         self.field_widgets = {}
         self.metrics = []
@@ -154,7 +158,9 @@ class DashboardApp(ctk.CTk):
         for key, widget in self.nav.items():
             widget.configure(fg_color=BLUE if key == page else 'transparent')
         self.title_label.configure(text=page)
-        if page in ('Dashboard', 'Configuração da etiqueta'):
+        if page == 'Mundo Colore':
+            self.build_online()
+        elif page in ('Dashboard', 'Configuração da etiqueta'):
             self.build_editor(page == 'Dashboard')
         elif page == 'Impressoras':
             self.build_printers()
@@ -501,6 +507,17 @@ class DashboardApp(ctk.CTk):
             self.notify('Selecione uma solicitação no histórico.', True)
             return
         label = self.controller.store.label_for_job(selection[0])
+        if getattr(label, 'is_online', False):
+            if not self.cloud.token:
+                self.show_page('Mundo Colore');self.notify('Entre no Mundo Colore para registrar a reimpressão.', True);return
+            vid=label.data.get('verification_record_id')
+            if not vid:
+                self.notify('Faça uma nova busca para registrar esta impressão.',True);return
+            item=label.data.get('item_id','') if label.data['kind']=='label' else ''
+            from src.application.services.online_printing import PRESENTATION_FIELDS
+            presentation={key:label.data[key] for key in PRESENTATION_FIELDS}
+            self.run_task(lambda:self.online.print(vid,reprint_item=item,presentation=presentation),lambda result:self.notify(result['message']))
+            return
         if not self.controller.transport:
             self.notify('Conecte a impressora que receberá a reimpressão.', True)
             return
@@ -540,5 +557,6 @@ class DashboardApp(ctk.CTk):
         self.notify('Preferências salvas.')
 
     def close(self):
+        self.pause_online()
         self.closing = True
         self.notify('Finalizando a operação em andamento antes de fechar…' if self.busy else 'Fechando…')

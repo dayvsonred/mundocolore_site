@@ -23,6 +23,86 @@ Para verificar o atalho sem interface nem impressão física, execute
 continuam disponíveis. O projeto não exige ativar o ambiente virtual nem alterar
 a política de execução do Windows.
 
+## Integração Mundo Colore
+
+A página inicial **Mundo Colore** usa o mesmo login administrativo do site.
+**Manter conectado** salva token e credenciais com DPAPI, protegidos pelo usuário
+do Windows, em `mundocolore-auth.bin` no diretório de dados do aplicativo.
+**Sair / trocar usuário** remove esse arquivo. Uma sessão expirada pode ser
+autenticada novamente com as credenciais protegidas. Não existe segredo no código.
+
+Digite ou leia o código de barras e pressione Enter para buscar o documento do modo
+selecionado (etiqueta quando não houver modo automático). **Buscar pedido completo** prepara o comprovante com todos os itens do cliente no
+pedido selecionado. Se houver mais de um cliente/pedido, escolha a opção correta.
+Preencha o nome no cadastro de clientes manuais antes de emitir a etiqueta.
+O bairro é opcional: quando não cadastrado, sua linha é impressa vazia.
+
+**Buscar automaticamente** espera 4 segundos sem digitação e exige mais de 6
+caracteres. Cada novo caractere reinicia a espera. O código localizado aparece
+abaixo do campo; respostas de códigos anteriores são descartadas quando o campo muda.
+As opções **Imprimir etiqueta automaticamente** e **Imprimir pedido completo
+automaticamente** são exclusivas: marcar uma desmarca a outra. Ambas podem ficar
+desmarcadas para imprimir manualmente. As preferências ficam salvas neste computador.
+A impressão automática usa a impressora conectada depois de resolver a seleção.
+Todas as opções ficam acima de **Buscar etiqueta** e **Buscar pedido completo**.
+**Reimprimir bipada** permite imprimir novamente uma unidade já conferida quando
+todas as correspondentes já estiverem bipadas. Unidades pendentes são priorizadas;
+reservas em andamento não são contornadas. A preferência também fica salva.
+O modo online imprime em raster com nomes completos, código informado e QR público.
+A etiqueta individual continua sem valores. No **pedido completo**, cada unidade
+mostra descrição, roupa/cor/tamanho, uma linha em branco, o código de barras em
+texto, outra linha em branco e apenas o valor de venda (por exemplo `R$ 47,50`).
+Depois de todos os itens, imprime **VALOR TOTAL** e a soma dos valores de venda,
+antes do QR. Os valores usam centavos inteiros e formatação brasileira.
+O comprovante é numerado, tem altura variável e não marca produtos.
+Quando um item não possui EAN vinculado, aparece `Código de barras não informado`.
+Preço ausente ou total divergente impede a impressão; faça uma nova busca.
+Preços e EANs vêm do snapshot autenticado do backend. Alterar spread depois de uma
+busca não modifica aquela prévia/reimpressão; busque o pedido novamente para usar
+o novo preço. O QR público continua sem valores, custo ou spread.
+
+Após selecionar o cliente e pedido, **Imprimir bipados** emite só as unidades
+atualmente conferidas. **Imprimir bipados últimos** usa o campo de quantidade:
+`5` imprime as 5 últimas confirmações; vazio ou acima do total disponível imprime
+todos os bipados. Zero, negativos e decimais são rejeitados. Sem bipados, nada é
+enviado à impressora. O pedido completo continua incluindo todas as peças.
+A seleção, os preços e a ordem dos itens são fixados antes do envio. Esses
+relatórios não marcam novas peças nem alteram a conferência existente.
+
+**Parcelamento** e seu botão **Atualizar** salvam a preferência daquele cliente no
+pedido e atualizam o documento aberto. O padrão da nota XML pode ser configurado
+em **Notas DANFE** no site; uma preferência específica do cliente/pedido tem
+prioridade. Sem configuração são 3 parcelas (inteiros de 1 a 360).
+Confirme a edição pelo botão Atualizar antes de imprimir. Após `VALOR TOTAL`, os
+três relatórios imprimem `VALOR PARCELA` com uma linha por parcela. A distribuição
+é em centavos, sem diferença no total: R$ 250,55 em 3 vezes resulta em
+`1X R$ 83,52`, `2X R$ 83,52` e `3X R$ 83,51`.
+
+A seção **Configuração da impressão** permite ajustar cliente, bairro e nome do
+pedido, com atualização da prévia. O botão **Atualizar** ao lado de bairro salva
+esse campo no cadastro e no documento daquele QR. Os demais ajustes valem para o
+papel e o histórico local. Na etiqueta, depois do bairro, aparecem o código da
+roupa, o tamanho e a cor do produto localizado pelo EAN, sem preço.
+Código de barras, QR e identificação da conferência vêm do pedido selecionado.
+Depois de um envio confirmado pelo transporte ou simulado, **Reimprimir com os
+campos atuais** envia a mesma unidade com as edições e nova data de impressão.
+
+Cada impressão individual real reserva e confirma uma unidade. Repetições do CSV
+continuam unidades separadas. O simulador registra `simulated` e não marca `bipado`.
+O histórico online deve ser reimpresso pelo fluxo autenticado; reimpressões não
+conferem outra unidade. O backend registra busca, seleção, preparo e resultado.
+
+O SQLite conserva resultados pendentes de sincronização. O botão **Sincronizar
+confirmações pendentes** e a entrada na sessão reenviam somente resultados, sem
+repetir a impressão. Uma interrupção durante o envio vira `uncertain`; confira o
+spooler/equipamento e resolva a tentativa em **Verificações e impressões** no site.
+Reservas incertas não são liberadas automaticamente. O aceite pelo spooler não
+é confirmação de saída física do papel.
+
+API alternativa: variável `MUNDOCOLORE_API_URL`. As credenciais locais são ignoradas
+pelo Git. O QR não exige login e apresenta apenas nome, bairro, pedido, itens e
+estado atual de conferência; links podem ser revogados pelo administrador.
+
 ## Configurar a impressora física
 
 1. Conecte a 58-LL/ZOSMLVR à USB, ligue e coloque papel térmico de 58 mm na posição correta.
