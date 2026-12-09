@@ -148,6 +148,31 @@ $env:THERMAL_DASHBOARD_DATA = Join-Path $PWD 'artifacts\test-data'
 
 O banco contém o conteúdo necessário para reimprimir; logs não contêm nomes, bairro, códigos ou conteúdo do QR. Consulte [arquitetura e estratégias](docs/architecture.md) para detalhes de USB direto, limitações do modo nativo e preparação da API local futura. Bluetooth e servidor FastAPI não estão habilitados nesta etapa.
 
+## Atualizar valores salvos no site
+
+Após marcar/desmarcar **Valor planilha** e salvar em **Clientes manuais**, use
+**Atualizar valores do pedido** no painel Mundo Colore. A ação busca um documento
+novo com os preços calculados pelo backend e mantém o cliente e o pedido
+selecionados; ela não imprime automaticamente. Confira a prévia e imprima o
+pedido completo. Se a seleção não estiver mais disponível para o código, o app
+pede uma nova busca em vez de selecionar outro cliente.
+
+O documento usa `sale_price_cents` da API, inclusive quando o valor escolhido da
+planilha é zero. Comprovantes preparados antes de uma alteração de preço exigem
+nova busca para uma nova impressão; documentos e tentativas históricos são
+preservados. O recurso exige o backend `orders_danfe` atualizado.
+
+## Vencimentos nas parcelas
+
+Pedidos completos, bipados e últimos bipados exibem as datas de vencimento
+recebidas em `installment_schedule` da API, por exemplo
+`1ª R$264,33  - 10/11/2026`. O app valida os valores inteiros das parcelas e as
+datas antes de imprimir. O calendário é calculado pelo backend; documentos
+antigos ou sem datas mantêm a apresentação anterior. Após salvar datas no site,
+use **Atualizar valores do pedido** e confira a nova prévia. Snapshots históricos
+mantêm suas datas originais. Distribuições em executável precisam ser geradas
+novamente com os fontes atualizados.
+
 ## Testar e gerar executável
 
 ```powershell

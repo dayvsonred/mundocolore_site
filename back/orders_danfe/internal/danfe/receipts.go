@@ -55,7 +55,7 @@ func (s Service) receiptInstallments(ctx context.Context, oid, cid string, rows 
 	if err != nil {
 		return 0, err
 	}
-	if settings != nil {
+	if settings != nil && settings["installments"] != nil {
 		return installmentCount(settings["installments"]), nil
 	}
 	prices := s.prices(ctx)
@@ -126,21 +126,55 @@ func (s Service) receiptSettingChange(ctx context.Context, oid, cid string, n in
 }
 
 func (s Service) SaveReceiptSettings(ctx context.Context, oid, cid string, in Record, user string) (Record, error) {
-	n, err := positiveInteger(in["installments"], 360)
+	if _, err := s.clientOrderRows(ctx, oid, cid); err != nil {
+		return nil, err
+	}
+	r, err := s.DB.Get(ctx, s.Orders, "ORDER#"+oid, "CLIENT#"+cid)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = s.clientOrderRows(ctx, oid, cid); err != nil {
+	if err = checkExpectedRevision(r, in); err != nil {
 		return nil, err
 	}
-	change, err := s.receiptSettingChange(ctx, oid, cid, n, user)
-	if err != nil {
+	old, create := revision(r), r == nil
+	if create {
+		r = record("ORDER#"+oid, "CLIENT#"+cid, "receipt_settings")
+	}
+	_, hasCount := in["installments"]
+	_, hasStart := in["installment_start_date"]
+	_, hasFixed := in["fixed_due_day"]
+	inherit, hasInherit := in["inherit_dates"]
+	if hasInherit && inherit != true {
+		return nil, fmt.Errorf("opção de herança inválida")
+	}
+	if hasInherit && (hasStart || hasFixed) {
+		return nil, fmt.Errorf("escolha herdar ou definir datas")
+	}
+	if !hasCount && !hasStart && !hasFixed && !hasInherit {
+		return nil, fmt.Errorf("informe o parcelamento ou as datas")
+	}
+	if hasCount {
+		n, err := positiveInteger(in["installments"], 360)
+		if err != nil {
+			return nil, err
+		}
+		r["installments"] = n
+	}
+	if hasInherit {
+		delete(r, "installment_start_date")
+		delete(r, "fixed_due_day")
+	} else if _, err = datePatch(r, in); err != nil {
 		return nil, err
 	}
-	if err = s.DB.Atomic(ctx, []Change{change}); err != nil {
+	merge(r, Record{"order_id": oid, "client_id": cid, "revision": old + 1, "updated_at": now(), "updated_by": user})
+	changes := []Change{{Table: s.Orders, Item: r, Create: create, Revision: old}}
+	if hasStart || hasFixed || hasInherit {
+		changes = append(changes, s.logChange("client_order_installment_dates_updated", oid, user, Record{"order_id": oid, "client_id": cid, "inherit_dates": hasInherit}))
+	}
+	if err = s.DB.Atomic(ctx, changes); err != nil {
 		return nil, err
 	}
-	return public(change.Item), nil
+	return public(r), nil
 }
 
 func (s Service) UpdatePrintingInstallments(ctx context.Context, id string, in Record, user string) (Record, error) {
@@ -228,6 +262,10 @@ func (s Service) CreateReceipt(ctx context.Context, baseID string, in Record, us
 	if base == nil || str(base, "created_by") != user || str(base, "status") != "ready" {
 		return nil, fmt.Errorf("selecione o cliente e o pedido antes de imprimir")
 	}
+	orderCondition, err := s.printOrderCondition(ctx, base)
+	if err != nil {
+		return nil, err
+	}
 	id := digest([]byte(user + "#receipt#" + request))[:32]
 	fingerprint := digest([]byte(fmt.Sprint(baseID, "#", mode, "#", limit)))
 	v, err := s.DB.Get(ctx, s.Logs, "VERIFY#"+id, "META")
@@ -242,7 +280,7 @@ func (s Service) CreateReceipt(ctx context.Context, baseID string, in Record, us
 	} else {
 		v = logRecord("VERIFY#"+id, "META", "verification", user)
 		merge(v, Record{"id": id, "verification_id": uuid(), "fingerprint": fingerprint, "ean": str(base, "ean"), "kind": "order", "receipt_mode": mode, "receipt_limit": limit, "status": "needs_selection", "candidates": []Record{choice}, "g1pk": "VERIFICATIONS", "g1sk": now() + "#" + id})
-		if err = s.DB.Put(ctx, s.Logs, v, true); err != nil {
+		if err = s.DB.Atomic(ctx, []Change{{Table: s.Logs, Item: v, Create: true}, orderCondition}); err != nil {
 			return nil, err
 		}
 	}

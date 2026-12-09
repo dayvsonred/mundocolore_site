@@ -1,19 +1,34 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin, Observable } from 'rxjs';
-import { finalize } from 'rxjs/operators';
-import { ImportPreview, ManualOrdersService, ManualPage, ManualRecord } from '../../../core/services/manual-orders.service';
+import { forkJoin, from, Observable, of, Subject, throwError } from 'rxjs';
+import { catchError, concatMap, finalize, map, takeUntil, tap, toArray } from 'rxjs/operators';
+import { ImportPreview, ManualOrderDocument, ManualOrdersService, ManualPage, ManualRecord } from '../../../core/services/manual-orders.service';
 import { ProductBrandRecord, ProductCollectionRecord, ProductService } from '../../../core/services/product.service';
+import { ManualItemDialogResult, ManualItemEditDialogComponent } from './manual-item-edit-dialog.component';
+import { combineManualOrders, exportManualOrder, ManualExportFormat, ManualPdfLayout } from './manual-order-export';
+import { displayDueDate, previewDueDates } from './installment-schedule';
+
+interface OrderItemFilters {
+  client: string; code: string; color: string; size: string; checked: string; invoice_status: string; invoice_q: string;
+  cost_min: number | null; cost_max: number | null; sale_min: number | null; sale_max: number | null;
+}
+const emptyItemFilters = (): OrderItemFilters => ({
+  client: '', code: '', color: '', size: '', checked: '', invoice_status: '', invoice_q: '',
+  cost_min: null, cost_max: null, sale_min: null, sale_max: null
+});
 
 @Component({
   selector: 'app-manual-admin', templateUrl: './manual-admin.component.html', styleUrls: ['./manual-admin.component.scss']
 })
-export class ManualAdminComponent implements OnInit {
+export class ManualAdminComponent implements OnInit, OnDestroy {
   view = 'orders-manual';
   rows: ManualRecord[] = [];
   brands: ProductBrandRecord[] = [];
   collections: ProductCollectionRecord[] = [];
   filters: Record<string, string> = { brand: '', collection_key: '', q: '', status: '' };
+  private appliedListFilters: Record<string, string> = {};
+  private listRequestId = 0;
   next = '';
   loading = false;
   private pendingRequests = 0;
@@ -27,11 +42,36 @@ export class ManualAdminComponent implements OnInit {
   invoiceInstallments: Record<string, number | null> = {};
   clientInstallments: Record<string, number | null> = {};
   customer?: ManualRecord;
+  orderDates?: ManualRecord;
+  orderDateClients: { id: string; name: string; revision: number }[] = [];
+  orderDateStart = '';
+  orderDateFixed = false;
+  orderDateApplyAll = false;
+  private orderDatesRequestId = 0;
   detailItems: ManualRecord[] = [];
   history: ManualRecord[] = [];
   detailNext = '';
+  itemFilters = emptyItemFilters();
+  private appliedItemFilters: Record<string, string> = {};
+  orderSizes: string[] = [];
+  private detailOrderId = '';
+  private detailRequestId = 0;
+  private optionsRequestId = 0;
+  private destroyed = new Subject<void>();
   clientItems: ManualRecord[] = [];
   clientNext = '';
+  clientFilters: Record<string, string> = { order_id: '', code: '', color: '', size: '', checked: '', use_csv_price: '' };
+  private appliedClientFilters: Record<string, string> = {};
+  clientOrderOptions: ManualRecord[] = [];
+  private clientRequestId = 0;
+  private customerRequestId = 0;
+  pricingDrafts: Record<string, { item: ManualRecord; value: boolean }> = {};
+  bulkPricingChoice?: boolean;
+  exportFormat: ManualExportFormat = 'pdf';
+  exportPdfLayout: ManualPdfLayout = 'normal';
+  exportScope = 'all';
+  private exportSelection = new Map<string, { id: string; order_id: string }>();
+  private bulkExportChoice?: boolean;
   ean = '';
   lookup?: { products: ManualRecord[]; clients: { client: ManualRecord; items: ManualRecord[]; quantity: number }[] };
   uploadKind = '';
@@ -48,15 +88,16 @@ export class ManualAdminComponent implements OnInit {
     ['city', 'Cidade'], ['state', 'UF'], ['notes', 'Observações']
   ];
 
-  constructor(private api: ManualOrdersService, private products: ProductService, private route: ActivatedRoute) {}
+  constructor(private api: ManualOrdersService, private products: ProductService, private route: ActivatedRoute, private dialog: MatDialog) {}
   ngOnInit(): void {
-    this.route.data.subscribe(data => {
+    this.route.data.pipe(takeUntil(this.destroyed)).subscribe(data => {
       this.view = String(data['view'] || 'orders-manual');
-      this.selectedOrder = undefined; this.selectedInvoice = undefined; this.customer = undefined;
+      this.closeOrder(); this.selectedInvoice = undefined; this.closeCustomer();
       this.spreadInvoice = undefined;
+      this.closeOrderDates();
       this.filters = { brand: '', collection_key: '', q: '', status: '' }; this.load();
     });
-    forkJoin({ brands: this.products.getBrands(), collections: this.products.getCollections() }).subscribe({
+    forkJoin({ brands: this.products.getBrands(), collections: this.products.getCollections() }).pipe(takeUntil(this.destroyed)).subscribe({
       next: options => { this.brands = options.brands; this.collections = options.collections; },
       error: e => this.fail(e)
     });
@@ -65,7 +106,7 @@ export class ManualAdminComponent implements OnInit {
   get filteredCollections(): ProductCollectionRecord[] { return this.collections.filter(c => !this.filters['brand'] || (c.brand_key || c.brand) === this.filters['brand']); }
   get candidateNames(): string[] { return Object.keys(this.preview?.client_candidates || {}).filter(k => (this.preview?.client_candidates?.[k] || []).length > 0); }
   get customerOrders(): ManualRecord[] {
-    return [...new Map(this.clientItems.map(item => [item.order_id, item])).values()];
+    return this.clientOrderOptions.length ? this.clientOrderOptions : [...new Map(this.clientItems.map(item => [item.order_id, item])).values()];
   }
   private validInstallments(value: number | null | undefined): boolean {
     if (value == null || !Number.isInteger(value) || value < 1 || value > 360) {
@@ -90,41 +131,173 @@ export class ManualAdminComponent implements OnInit {
     this.run(this.api.request('PATCH', `/orders-manual/${encodeURIComponent(order.order_id)}/clients/${encodeURIComponent(this.customer.id)}/receipt-settings`, { installments: count }),
       () => { this.message = 'Parcelamento atualizado para este cliente e pedido.'; this.loadClientOrders(); });
   }
+  datePreview(start = '', fixed = false): string {
+    return previewDueDates(start,fixed).map((date,index)=>`${index+1}ª ${displayDueDate(date)}`).join(' · ');
+  }
+  private validDate(start: string, fixed: boolean): boolean {
+    if ((!start && fixed) || (start && !previewDueDates(start,fixed).length)) {
+      this.error = 'Informe uma data início parcelamento válida. Vencimento dia fixo exige uma data.'; return false;
+    }
+    return true;
+  }
+  scheduleDescription(order: ManualRecord): string {
+    const source: Record<string,string> = { client_order: 'Ajuste deste cliente/pedido', customer: 'Data do cliente', order: 'Padrão do grupo', none: 'Sem data definida' };
+    return order.installment_start_date ? `${source[order.schedule_source || 'none']} — ${displayDueDate(order.installment_start_date)} · ${order.fixed_due_day ? 'dia fixo mensal' : 'a cada 30 dias'}` : 'Sem data definida';
+  }
+  useInheritedDates(order: ManualRecord): void {
+    if (!this.customer?.id) return;
+    const id = this.customer.id;
+    this.run(this.api.request('PATCH',`/orders-manual/${encodeURIComponent(order.order_id)}/clients/${encodeURIComponent(id)}/receipt-settings`,
+      { inherit_dates: true, expected_revision: order.receipt_settings_revision || 0 }), () => {
+        this.message = 'O pedido voltou a usar a data do cliente ou o padrão do grupo.'; this.loadClientOrderOptions(id);
+      });
+  }
+  editOrderDates(order: ManualRecord): void {
+    const requestId = ++this.orderDatesRequestId;
+    this.orderDates = undefined;
+    this.run(this.api.request<{ order: ManualRecord; clients: { id:string; name:string; revision:number }[] }>('GET',`/orders-manual/${encodeURIComponent(order.id)}/installment-dates`), result => {
+      this.orderDates = result.order; this.orderDateClients = result.clients;
+      this.orderDateStart = result.order.installment_start_date || ''; this.orderDateFixed = !!result.order.fixed_due_day; this.orderDateApplyAll = false;
+    },()=>requestId===this.orderDatesRequestId);
+  }
+  closeOrderDates(): void { this.orderDatesRequestId++; this.orderDates = undefined; this.orderDateClients = []; }
+  saveOrderDates(): void {
+    if (!this.orderDates || this.loading || !this.validDate(this.orderDateStart,this.orderDateFixed)) return;
+    if (this.orderDateApplyAll && !this.orderDateStart) { this.error = 'Defina uma data para aplicar aos clientes existentes.'; return; }
+    const selected = this.orderDates, clients = [...this.orderDateClients], applyAll = this.orderDateApplyAll;
+    let savedDefault = false, updatedClients = 0;
+    this.run(this.api.request<ManualRecord>('PATCH',`/orders-manual/${encodeURIComponent(selected.id)}/installment-dates`, {
+      installment_start_date: this.orderDateStart, fixed_due_day: this.orderDateFixed, expected_revision: selected.revision || 0
+    }).pipe(concatMap(order => {
+      savedDefault = true; this.rows = this.rows.map(row=>row.id===order.id?order:row); this.orderDates = order;
+      if (!applyAll || !clients.length) return of(order);
+      const batches = []; for (let index=0;index<clients.length;index+=90) batches.push(clients.slice(index,index+90));
+      return from(batches).pipe(concatMap(batch=>this.api.request('POST',`/orders-manual/${encodeURIComponent(order.id)}/installment-dates`, {
+        schedule_revision: order.schedule_revision, clients: batch.map(client=>({ id:client.id, expected_revision:client.revision }))
+      }).pipe(tap(()=>updatedClients+=batch.length))),toArray(),map(()=>order));
+    }),catchError(error=>{
+      if (savedDefault) { this.message = `Padrão do grupo salvo; ${updatedClients} cliente(s) atualizados. Reabra a configuração para consultar os restantes antes de tentar novamente.`; this.closeOrderDates(); }
+      return throwError(()=>error);
+    })),()=>{
+      this.message = applyAll ? `Datas aplicadas a ${updatedClients} cliente(s) deste grupo. Atualize os documentos abertos no app de etiquetas.` : 'Padrão de datas salvo para este grupo. Configurações individuais são preservadas.';
+      this.closeOrderDates(); if (this.customer?.id) this.loadClientOrderOptions(this.customer.id);
+    });
+  }
+  private loadClientOrderOptions(id: string): void {
+    const generation = this.customerRequestId;
+    this.run(this.api.request<{ orders:ManualRecord[] }>('GET',`/orders-manual/clients/${encodeURIComponent(id)}/order-options`),options=>{
+      this.clientOrderOptions = options.orders || [];
+      this.clientOrderOptions.forEach(order=>this.clientInstallments[order.order_id]=order.installments || 3);
+    },()=>id===this.customer?.id && generation===this.customerRequestId);
+  }
   candidates(name: string): ManualRecord[] { return this.preview?.client_candidates?.[name] || []; }
   get ready(): boolean {
     return !!this.preview && !this.preview.already_imported && !(this.preview.preview?.errors.length) &&
       this.candidateNames.every(name => !!this.resolutions[name]);
   }
-  run<T>(work: Observable<T>, done: (value: T) => void): void {
+  run<T>(work: Observable<T>, done: (value: T) => void, current: () => boolean = () => true): void {
     this.pendingRequests++; this.loading = true; this.error = '';
-    work.pipe(finalize(() => { this.pendingRequests--; this.loading = this.pendingRequests > 0; })).subscribe({ next: done, error: e => this.fail(e) });
+    work.pipe(takeUntil(this.destroyed), finalize(() => { this.pendingRequests--; this.loading = this.pendingRequests > 0; })).subscribe({
+      next: value => { if (current()) done(value); }, error: e => { if (current()) this.fail(e); }
+    });
   }
   fail(e: any): void { this.error = e?.error?.message || e?.message || 'Não foi possível concluir a operação.'; }
   load(more = false): void {
-    this.run(this.api.request<ManualPage>('GET', `/${this.view}`, undefined, { ...this.filters, cursor: more ? this.next : '' }),
+    if (!more) this.appliedListFilters = Object.fromEntries(Object.entries(this.filters).map(([key, value]) => [key, value.trim()]));
+    const requestId = ++this.listRequestId;
+    this.run(this.api.request<ManualPage>('GET', `/${this.view}`, undefined, { ...this.appliedListFilters, cursor: more ? this.next : '' }),
       page => {
         this.rows = more ? [...this.rows, ...page.items] : page.items; this.next = page.next_cursor;
         if (this.view === 'danfe') page.items.forEach(row => this.invoiceInstallments[row.key] = row.installments || 3);
-      });
+      }, () => requestId === this.listRequestId);
   }
+  clearListFilters(): void { this.filters = { brand: '', collection_key: '', q: '', status: '' }; this.load(); }
   createOrder(): void {
     if (!this.orderName.trim() || !this.filters['collection_key']) { this.error = 'Preencha o nome do pedido e selecione a coleção.'; return; }
     this.run(this.api.request<ManualRecord>('POST', '/orders-manual', { name: this.orderName, collection_key: this.filters['collection_key'] }),
       order => { this.orderName = ''; this.selectedOrder = order; this.detailItems = []; this.history = []; this.detailNext = ''; this.message = 'Pedido criado. Agora importe o CSV.'; this.load(); });
   }
   openOrder(row: ManualRecord, more = false): void {
-    if (this.selectedOrder?.id !== row.id) { this.preview = undefined; this.fileBody = undefined; this.file = undefined; }
+    const switched = this.detailOrderId !== row.id;
+    if (switched) {
+      this.preview = undefined; this.fileBody = undefined; this.file = undefined;
+      this.itemFilters = emptyItemFilters(); this.appliedItemFilters = {}; this.orderSizes = [];
+      this.detailOrderId = row.id;
+    }
+    if (!more || switched) { this.detailItems = []; this.detailNext = ''; }
+    const requestId = ++this.detailRequestId;
     this.selectedInvoice = undefined;
-    this.run(this.api.request<ManualPage>('GET', `/orders-manual/${encodeURIComponent(row.id)}`, undefined, { cursor: more ? this.detailNext : '' }),
-      page => { this.selectedOrder = page.record; this.detailItems = more ? [...this.detailItems, ...page.items] : page.items; this.detailNext = page.next_cursor; this.history = page.imports || []; });
+    this.selectedOrder = row;
+    this.run(this.api.request<ManualPage>('GET', `/orders-manual/${encodeURIComponent(row.id)}`, undefined, { ...this.appliedItemFilters, cursor: more && !switched ? this.detailNext : '' }),
+      page => {
+        if (requestId !== this.detailRequestId) return;
+        this.selectedOrder = page.record; this.detailItems = more && !switched ? [...this.detailItems, ...page.items] : page.items;
+        this.detailNext = page.next_cursor; this.history = page.imports || [];
+      }, () => requestId === this.detailRequestId);
+    if (switched) this.loadOrderSizes(row.id);
+  }
+  closeOrder(): void {
+    this.detailRequestId++; this.optionsRequestId++;
+    this.detailOrderId = ''; this.selectedOrder = undefined; this.detailItems = []; this.detailNext = ''; this.history = [];
+    this.preview = undefined; this.fileBody = undefined; this.file = undefined;
+    this.itemFilters = emptyItemFilters(); this.appliedItemFilters = {}; this.orderSizes = [];
+  }
+  loadOrderSizes(id: string): void {
+    const requestId = ++this.optionsRequestId;
+    this.run(this.api.request<{ sizes: string[] }>('GET', `/orders-manual/${encodeURIComponent(id)}/item-options`),
+      result => {
+        this.orderSizes = result.sizes || [];
+        if (this.itemFilters.size && !this.orderSizes.includes(this.itemFilters.size)) this.orderSizes = [...this.orderSizes, this.itemFilters.size];
+      }, () => this.detailOrderId === id && requestId === this.optionsRequestId);
+  }
+  applyItemFilters(): void {
+    if (!this.selectedOrder) return;
+    const values: Record<string, string> = {};
+    for (const key of ['client', 'code', 'color', 'size', 'checked', 'invoice_status', 'invoice_q'] as const) {
+      if (this.itemFilters[key].trim()) values[key] = this.itemFilters[key].trim();
+    }
+    for (const key of ['cost_min', 'cost_max', 'sale_min', 'sale_max'] as const) {
+      const value = this.itemFilters[key];
+      if (value == null) continue;
+      if (!Number.isFinite(value) || value < 0 || value > 101000000000 || Math.abs(value * 100 - Math.round(value * 100)) > .001) {
+        this.error = 'Informe preços positivos ou zero, com até duas casas decimais.'; return;
+      }
+      values[`${key}_cents`] = String(Math.round(value * 100));
+    }
+    for (const prefix of ['cost', 'sale'] as const) {
+      const min = this.itemFilters[`${prefix}_min`], max = this.itemFilters[`${prefix}_max`];
+      if (min != null && max != null && min > max) { this.error = 'O preço mínimo não pode ser maior que o máximo.'; return; }
+    }
+    this.appliedItemFilters = values;
+    this.openOrder(this.selectedOrder);
+  }
+  clearItemFilters(): void { this.itemFilters = emptyItemFilters(); this.applyItemFilters(); }
+  get hasItemFilters(): boolean { return Object.keys(this.appliedItemFilters).length > 0; }
+  editItem(item: ManualRecord): void {
+    if (!this.selectedOrder || this.loading || item.bipado || item.reservation_id || item.edit_blocked_reason) return;
+    const order = this.selectedOrder;
+    this.dialog.open(ManualItemEditDialogComponent, {
+      width: '760px', maxWidth: '95vw', maxHeight: '92vh', ariaLabel: 'Editar item do pedido',
+      data: { order: { ...order }, item: { ...item } }
+    }).afterClosed().pipe(takeUntil(this.destroyed)).subscribe((result: ManualItemDialogResult | undefined) => {
+      if (!result || this.selectedOrder?.id !== order.id) return;
+      if (result.saved || result.refresh) {
+        this.lookup = undefined;
+        if (result.saved) this.message = 'Item atualizado. Os filtros foram mantidos; ele pode deixar de aparecer se não corresponder à busca. Faça uma nova busca antes de imprimir.';
+        this.openOrder(this.selectedOrder); this.loadOrderSizes(order.id);
+        if (this.customer?.id) this.loadClientOrders();
+      }
+    });
   }
   openInvoice(key: string, more = false): void {
+    const requestId = ++this.detailRequestId;
     this.documentURL = '';
     this.run(this.api.request<ManualPage>('GET', `/danfe/${encodeURIComponent(key)}`, undefined, { cursor: more ? this.detailNext : '' }),
       page => {
+        if (requestId !== this.detailRequestId) return;
         this.selectedInvoice = page.record; this.detailItems = more ? [...this.detailItems, ...page.items] : page.items; this.detailNext = page.next_cursor;
         if (page.record) this.invoiceInstallments[key] = page.record.installments || 3;
-      });
+      }, () => requestId === this.detailRequestId);
   }
   loadDictionary(): void {
     this.run(this.api.request<{ fields: Record<string, string> }>('GET', '/danfe/fields'), result => this.fieldDictionary = result.fields);
@@ -177,27 +350,153 @@ export class ManualAdminComponent implements OnInit {
     } catch (e) { this.fail(e); }
   }
   openCustomer(id = ''): void {
+    const requestId = ++this.customerRequestId;
+    this.clientRequestId++;
+    this.customer = undefined; this.clientOrderOptions = []; this.pricingDrafts = {}; this.bulkPricingChoice = undefined;
+    this.clearExportSelection();
+    this.clientFilters = { order_id: '', code: '', color: '', size: '', checked: '', use_csv_price: '' }; this.appliedClientFilters = {};
     this.clientInstallments = {};
     this.clientItems = []; this.clientNext = '';
+    this.exportScope = 'all';
     if (!id) { this.customer = { name: '', status: 'draft' } as ManualRecord; return; }
     this.run(this.api.request<ManualRecord>('GET', `/customers-manual/${encodeURIComponent(id)}`),
-      c => { this.customer = { ...c }; this.loadClientOrders(); });
+      c => {
+        this.customer = { ...c }; this.loadClientOrders();
+        this.loadClientOrderOptions(id);
+      }, () => requestId === this.customerRequestId);
   }
+  closeCustomer(): void { this.customerRequestId++; this.clientRequestId++; this.customer = undefined; this.pricingDrafts = {}; this.clearExportSelection(); }
   saveCustomer(): void {
     if (!this.customer) return;
+    if (!this.validDate(this.customer.installment_start_date || '',!!this.customer.fixed_due_day)) return;
     const id = this.customer.id;
-    const payload: Record<string, string> = { status: this.customer.status };
+    const payload: Record<string, unknown> = { status: this.customer.status,
+      installment_start_date: this.customer.installment_start_date || '', fixed_due_day: !!this.customer.fixed_due_day, expected_revision: this.customer.revision || 0 };
     this.customerFields.forEach(([key]) => payload[key] = String(this.customer?.[key] || ''));
     this.run(this.api.request<ManualRecord>(id ? 'PATCH' : 'POST', `/customers-manual${id ? '/' + encodeURIComponent(id) : ''}`, payload),
-      c => { this.customer = c; this.message = 'Cliente salvo.'; if (this.view === 'customers-manual') this.load(); });
+      c => { this.customer = c; this.message = 'Cliente salvo. Atualize os documentos abertos no app de etiquetas para usar as novas datas.'; if (this.view === 'customers-manual') this.load(); if (c.id) this.loadClientOrderOptions(c.id); });
   }
   loadClientOrders(more = false): void {
     if (!this.customer?.id) return;
-    this.run(this.api.request<ManualPage>('GET', `/orders-manual/clients/${encodeURIComponent(this.customer.id)}/orders`, undefined, { cursor: more ? this.clientNext : '' }),
+    const id = this.customer.id, requestId = ++this.clientRequestId;
+    this.bulkPricingChoice = undefined;
+    this.bulkExportChoice = undefined;
+    this.run(this.api.request<ManualPage>('GET', `/orders-manual/clients/${encodeURIComponent(id)}/orders`, undefined, { ...this.appliedClientFilters, cursor: more ? this.clientNext : '' }),
       page => {
         this.clientItems = more ? [...this.clientItems, ...page.items] : page.items; this.clientNext = page.next_cursor;
         page.items.forEach(item => this.clientInstallments[item.order_id] = item.installments || 3);
-      });
+      }, () => id === this.customer?.id && requestId === this.clientRequestId);
+  }
+  applyClientFilters(): void {
+    if (this.pricingDraftCount) { this.error = 'Salve ou descarte as alterações antes de mudar os filtros.'; return; }
+    this.appliedClientFilters = Object.fromEntries(Object.entries(this.clientFilters).map(([key, value]) => [key, value.trim()]));
+    this.loadClientOrders();
+  }
+  clearClientFilters(): void {
+    this.clientFilters = { order_id: '', code: '', color: '', size: '', checked: '', use_csv_price: '' }; this.applyClientFilters();
+  }
+  private pricingKey(item: ManualRecord): string { return `${item.order_id}#${item.id}`; }
+  get exportSelectionCount(): number { return this.exportSelection.size; }
+  isExportSelected(item: ManualRecord): boolean { return this.exportSelection.has(this.pricingKey(item)); }
+  get exportSelectionHiddenCount(): number { return Math.max(0, this.exportSelectionCount - this.clientItems.filter(item => this.isExportSelected(item)).length); }
+  get exportAllSelected(): boolean { return this.bulkExportChoice ?? (this.clientItems.length > 0 && this.clientItems.every(item => this.isExportSelected(item))); }
+  get exportSelectionIndeterminate(): boolean { return !this.exportAllSelected && this.clientItems.some(item => this.isExportSelected(item)); }
+  private setExportSelected(item: ManualRecord, selected: boolean): void {
+    const key = this.pricingKey(item);
+    if (selected) this.exportSelection.set(key, { id: item.id, order_id: item.order_id });
+    else this.exportSelection.delete(key);
+  }
+  toggleExportItem(item: ManualRecord, selected: boolean): void {
+    if (this.loading) return;
+    this.bulkExportChoice = undefined; this.setExportSelected(item, selected);
+  }
+  clearExportSelection(): void { this.exportSelection.clear(); this.bulkExportChoice = undefined; }
+  toggleAllExportItems(selected: boolean): void {
+    if (!this.customer?.id || this.loading) return;
+    const cid = this.customer.id, generation = this.customerRequestId;
+    this.run(this.api.allClientItems(cid, this.appliedClientFilters), items => {
+      items.forEach(item => this.setExportSelected(item, selected)); this.bulkExportChoice = selected;
+      this.message = `${items.length} item(ns) dos filtros ${selected ? 'marcados' : 'desmarcados'} para exportação, incluindo todas as páginas.`;
+    }, () => cid === this.customer?.id && generation === this.customerRequestId);
+  }
+  get pricingDraftCount(): number { return Object.keys(this.pricingDrafts).length; }
+  pricingChoice(item: ManualRecord): boolean { return this.pricingDrafts[this.pricingKey(item)]?.value ?? !!item.use_csv_price; }
+  setPricingChoice(item: ManualRecord, value: boolean): void {
+    const key = this.pricingKey(item);
+    if (value === !!item.use_csv_price) delete this.pricingDrafts[key];
+    else this.pricingDrafts[key] = { item, value };
+  }
+  togglePricing(item: ManualRecord, value: boolean): void { this.bulkPricingChoice = undefined; this.setPricingChoice(item, value); }
+  get pricingAllChecked(): boolean { return this.bulkPricingChoice ?? (this.clientItems.length > 0 && this.clientItems.every(item => this.pricingChoice(item))); }
+  get pricingIndeterminate(): boolean { return !this.pricingAllChecked && this.clientItems.some(item => this.pricingChoice(item)); }
+  toggleAllPricing(value: boolean): void {
+    if (!this.customer?.id || this.loading) return;
+    const id = this.customer.id;
+    this.run(this.api.allClientItems(id, this.appliedClientFilters), items => {
+      items.forEach(item => this.setPricingChoice(item, value)); this.bulkPricingChoice = value;
+      this.message = `${items.length} item(ns) dos filtros abrangidos, incluindo todas as páginas. Salve as alterações para aplicar.`;
+    }, () => this.customer?.id === id);
+  }
+  previewSale(item: ManualRecord): number {
+    const base = this.pricingChoice(item) ? item.value_cents || 0 : item.cost_price_cents || 0;
+    const factor = 10000 + Math.round((item.spread_percent || 0) * 100);
+    return Math.floor(base / 10000) * factor + Math.floor(((base % 10000) * factor + 5000) / 10000);
+  }
+  get clientLoadedTotal(): number { return this.clientItems.reduce((total, item) => total + this.previewSale(item), 0); }
+  discardPricing(): void { this.pricingDrafts = {}; this.bulkPricingChoice = undefined; this.loadClientOrders(); }
+  savePricing(): void {
+    if (!this.customer?.id || !this.pricingDraftCount || this.loading) return;
+    const id = this.customer.id;
+    const grouped = new Map<string, { item: ManualRecord; value: boolean }[]>();
+    Object.values(this.pricingDrafts).forEach(draft => grouped.set(draft.item.order_id, [...(grouped.get(draft.item.order_id) || []), draft]));
+    const batches: { orderId: string; drafts: { item: ManualRecord; value: boolean }[] }[] = [];
+    grouped.forEach((drafts, orderId) => { for (let i = 0; i < drafts.length; i += 90) batches.push({ orderId, drafts: drafts.slice(i, i + 90) }); });
+    let saved = 0;
+    this.run(from(batches).pipe(
+      concatMap(batch => this.api.request<{ items: ManualRecord[] }>('PATCH', `/orders-manual/${encodeURIComponent(batch.orderId)}/clients/${encodeURIComponent(id)}/pricing`, {
+        items: batch.drafts.map(draft => ({ id: draft.item.id, expected_revision: draft.item.revision || 0, use_csv_price: draft.value }))
+      }).pipe(tap(result => {
+        saved += batch.drafts.length;
+        batch.drafts.forEach(draft => delete this.pricingDrafts[this.pricingKey(draft.item)]);
+        const updated = new Map(result.items.map(item => [this.pricingKey(item), item]));
+        this.clientItems = this.clientItems.map(item => updated.get(this.pricingKey(item)) || item);
+      }))), toArray(),
+      catchError(error => {
+        this.message = saved ? `${saved} item(ns) salvos. A operação parou; confira os itens restantes e atualize a consulta antes de tentar novamente.` : '';
+        return throwError(() => error);
+      })
+    ), () => {
+      this.message = `${saved} item(ns) salvos. Os novos pedidos completos e exportações usarão a base escolhida. Atualize a busca no app de etiquetas.`;
+      this.loadClientOrders(); if (this.selectedOrder) this.openOrder(this.selectedOrder);
+    }, () => this.customer?.id === id);
+  }
+  exportClientOrder(): void {
+    if (!this.customer?.id || this.loading || this.pricingDraftCount) return;
+    if (this.exportScope === 'selected' && !this.exportSelectionCount) {
+      this.error = 'Marque os itens na primeira coluna da tabela antes de exportar os selecionados.'; return;
+    }
+    const cid = this.customer.id;
+    const filters: Record<string, string> = this.exportScope === 'filtered' ? this.appliedClientFilters : {};
+    const oid = this.exportScope === 'filtered' ? filters['order_id'] : this.clientFilters['order_id'];
+    const format = this.exportFormat;
+    const layout = this.exportPdfLayout;
+    const document = (orderId: string) => this.api.request<ManualOrderDocument>('GET', `/orders-manual/${encodeURIComponent(orderId)}/clients/${encodeURIComponent(cid)}/document`, undefined, filters);
+    let documents: Observable<ManualOrderDocument[]>;
+    if (this.exportScope === 'selected') {
+      const groups = new Map<string, string[]>();
+      this.exportSelection.forEach(item => groups.set(item.order_id, [...(groups.get(item.order_id) || []), item.id]));
+      documents = from([...groups.entries()]).pipe(
+        concatMap(([orderId, ids]) => this.api.request<ManualOrderDocument>('POST', `/orders-manual/${encodeURIComponent(orderId)}/clients/${encodeURIComponent(cid)}/document`, { item_ids: ids })), toArray()
+      );
+    } else documents = oid ? forkJoin([document(oid)]) : this.api.request<{ orders: ManualRecord[] }>('GET', `/orders-manual/clients/${encodeURIComponent(cid)}/order-options`).pipe(
+      concatMap(options => {
+        const ids = [...new Set((options.orders || []).map(order => order.order_id))];
+        if (!ids.length) throw new Error('Este cliente ainda não tem pedidos para exportar.');
+        return from(ids).pipe(concatMap(orderId => document(orderId)), toArray());
+      })
+    );
+    this.run(documents.pipe(concatMap(docs => from(exportManualOrder(combineManualOrders(docs), format, layout)))),
+      () => { this.message = 'Arquivo exportado com os valores de venda salvos.'; });
   }
   searchEAN(): void {
     this.run(this.api.request<NonNullable<ManualAdminComponent['lookup']>>('GET', `/danfe/ean/${encodeURIComponent(this.ean.trim())}/orders`, undefined,
@@ -235,7 +534,8 @@ export class ManualAdminComponent implements OnInit {
       result => {
         this.message = result.already_imported ? 'Arquivo já importado; nenhum item duplicado.' : `Importação concluída: ${result.row_count ?? result.item_count ?? 0} itens.`;
         this.preview = undefined; this.fileBody = undefined; this.file = undefined;
-        if (this.selectedOrder) this.openOrder(this.selectedOrder); else this.load();
+        if (this.selectedOrder) { this.openOrder(this.selectedOrder); this.loadOrderSizes(this.selectedOrder.id); } else this.load();
       });
   }
+  ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); }
 }

@@ -1,11 +1,13 @@
 package danfe
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"os"
 	"strconv"
@@ -132,8 +134,27 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 	var result Record
 	var err error
 	matched := false
+	if req.HTTPMethod == "POST" && len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "document" {
+		var input SelectedDocumentRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.ClientSelectedOrderDocument(ctx, p[1], p[3], input)
+		matched = true
+	}
 	if req.HTTPMethod == "GET" {
 		switch {
+		case len(p) == 4 && p[0] == "orders-manual" && p[1] == "clients" && p[3] == "order-options":
+			result, err = s.ClientOrderOptions(ctx, p[2])
+			matched = true
+		case len(p) == 3 && p[0] == "orders-manual" && p[2] == "installment-dates":
+			result, err = s.OrderDates(ctx, p[1])
+			matched = true
+		case len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "document":
+			result, err = s.ClientOrderDocument(ctx, p[1], p[3], q)
+			matched = true
 		case len(p) == 3 && p[0] == "danfe" && p[2] == "document":
 			result, err = s.DocumentURL(ctx, p[1], q["type"])
 			matched = true
@@ -149,10 +170,51 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 		case len(p) == 4 && p[0] == "orders-manual" && p[1] == "clients" && p[3] == "orders":
 			result, err = s.ClientOrders(ctx, p[2], q, limit)
 			matched = true
+		case len(p) == 3 && p[0] == "orders-manual" && p[2] == "item-options":
+			result, err = s.OrderItemOptions(ctx, p[1])
+			matched = true
 		case len(p) == 2 && (p[0] == "danfe" || p[0] == "orders-manual" || p[0] == "customers-manual"):
 			result, err = s.Detail(ctx, p[0], p[1], q, limit)
 			matched = true
 		}
+	}
+	if len(p) == 3 && p[0] == "orders-manual" && p[2] == "installment-dates" && (req.HTTPMethod == "PATCH" || req.HTTPMethod == "POST") {
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if req.HTTPMethod == "PATCH" {
+			var input OrderDatesRequest
+			if decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+				return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+			}
+			result, err = s.SaveOrderDates(ctx, p[1], input, user)
+		} else {
+			var input ApplyOrderDatesRequest
+			if decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+				return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+			}
+			result, err = s.ApplyOrderDates(ctx, p[1], input, user)
+		}
+		matched = true
+	}
+	if req.HTTPMethod == "PATCH" && len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "pricing" {
+		var input ClientPricingRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if len(body) > 32000 || decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.SaveClientPricing(ctx, p[1], p[3], input, user)
+		matched = true
+	}
+	if req.HTTPMethod == "PATCH" && len(p) == 4 && p[0] == "orders-manual" && p[2] == "items" {
+		var input ItemEditRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if len(body) > 16000 || decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.EditOrderItem(ctx, p[1], p[3], input, user)
+		matched = true
 	}
 	if req.HTTPMethod == "POST" && ((len(p) == 2 && p[0] == "danfe" && p[1] == "import-file") || (len(p) == 3 && p[0] == "orders-manual" && p[2] == "import-file")) {
 		var input ImportRequest

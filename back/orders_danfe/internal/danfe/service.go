@@ -351,6 +351,14 @@ func (s Service) SaveCustomer(ctx context.Context, id string, input Record, user
 			return nil, fmt.Errorf("cliente não encontrado")
 		}
 	}
+	if e = checkExpectedRevision(r, input); e != nil {
+		return nil, e
+	}
+	oldRevision := revision(r)
+	dateChanged, e := datePatch(r, input)
+	if e != nil {
+		return nil, e
+	}
 	for _, k := range []string{"name", "phone", "email", "postal_code", "street", "number", "complement", "neighborhood", "city", "state", "notes", "status"} {
 		if v, ok := input[k]; ok {
 			value, yes := v.(string)
@@ -379,7 +387,12 @@ func (s Service) SaveCustomer(ctx context.Context, id string, input Record, user
 	r["g2pk"] = "NAME#" + str(r, "name")
 	r["updated_at"] = now()
 	r["updated_by"] = user
-	e = s.DB.Put(ctx, s.Customers, r, create)
+	r["revision"] = oldRevision + 1
+	changes := []Change{{Table: s.Customers, Item: r, Create: create, Revision: oldRevision}}
+	if dateChanged {
+		changes = append(changes, s.logChange("customer_installment_dates_updated", id, user, Record{"client_id": id, "installment_start_date": str(r, "installment_start_date"), "fixed_due_day": r["fixed_due_day"] == true}))
+	}
+	e = s.DB.Atomic(ctx, changes)
 	return public(r), e
 }
 
@@ -415,12 +428,12 @@ func matches(r Record, q map[string]string) bool {
 	return true
 }
 func (s Service) List(ctx context.Context, kind string, q map[string]string, limit int) (Record, error) {
+	if kind == "customers-manual" {
+		return s.ListCustomers(ctx, q, limit)
+	}
 	table, pk := s.Orders, "ORDERS"
 	if kind == "danfe" {
 		table, pk = s.Invoices, "INVOICES"
-	}
-	if kind == "customers-manual" {
-		table, pk = s.Customers, "CUSTOMERS"
 	}
 	rows, next, e := s.DB.Page(ctx, table, "g1", pk, "", limit, q["cursor"])
 	if e != nil {
@@ -475,6 +488,9 @@ func (s Service) invoiceMatches(ctx context.Context, r Record) ([]Record, error)
 	return out, nil
 }
 func (s Service) Detail(ctx context.Context, kind, id string, q map[string]string, limit int) (Record, error) {
+	if kind == "orders-manual" {
+		return s.OrderDetail(ctx, id, q, limit)
+	}
 	if kind == "customers-manual" {
 		r, e := s.DB.Get(ctx, s.Customers, "CLIENT#"+id, "META")
 		if e != nil {
@@ -559,42 +575,30 @@ func (s Service) ClientOrders(ctx context.Context, id string, q map[string]strin
 	if client == nil {
 		return nil, fmt.Errorf("cliente não encontrado")
 	}
-	rows, next, e := s.DB.Page(ctx, s.Orders, "g2", "CLIENT#"+id, "", limit, q["cursor"])
+	items, next, e := s.clientItemsPage(ctx, id, q, limit)
 	if e != nil {
 		return nil, e
 	}
-	rows, e = s.committed(ctx, rows)
-	if e != nil {
-		return nil, e
-	}
-	out := []Record{}
-	prices := s.prices(ctx)
 	installmentsByOrder := map[string]int64{}
-	for _, r := range rows {
-		if matches(r, q) {
-			v, err := prices.manual(r)
+	for _, item := range items {
+		oid := str(item, "order_id")
+		n, ok := installmentsByOrder[oid]
+		if !ok {
+			rows, err := s.clientOrderRows(ctx, oid, id)
 			if err != nil {
 				return nil, err
 			}
-			oid := str(r, "order_id")
-			n, ok := installmentsByOrder[oid]
-			if !ok {
-				allRows, e := s.clientOrderRows(ctx, oid, id)
-				if e != nil {
-					return nil, e
-				}
-				n, e = s.receiptInstallments(ctx, oid, id, allRows)
-				if e != nil {
-					return nil, e
-				}
-				installmentsByOrder[oid] = n
+			n, err = s.receiptInstallments(ctx, oid, id, rows)
+			if err != nil {
+				return nil, err
 			}
-			v["installments"] = n
-			out = append(out, v)
+			installmentsByOrder[oid] = n
 		}
+		item["installments"] = n
 	}
-	return Record{"client": public(client), "items": out, "next_cursor": next}, nil
+	return Record{"client": public(client), "items": items, "next_cursor": next}, nil
 }
+
 func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string) (Record, error) {
 	prices := s.prices(ctx)
 	linkedCache := map[string][]Record{}
@@ -640,11 +644,26 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 			if err != nil {
 				return nil, err
 			}
+			// Global indexes may still expose the old variant just after an edit.
+			// Resolve candidates from the base table before trusting their identity.
+			keys := []Record{}
+			for _, row := range rows {
+				keys = append(keys, Record{"pk": str(row, "pk"), "sk": str(row, "sk")})
+			}
+			if len(keys) > 0 {
+				rows, err = s.DB.BatchGet(ctx, s.Orders, keys)
+				if err != nil {
+					return nil, err
+				}
+			}
 			rows, err = s.committed(ctx, rows)
 			if err != nil {
 				return nil, err
 			}
 			for _, r := range rows {
+				if str(r, "collection_key") != str(i, "collection_key") || variant(str(r, "code"), str(r, "size"), str(r, "color")) != variant(str(i, "code"), str(i, "size"), str(i, "color")) {
+					continue
+				}
 				if !matches(r, q) {
 					continue
 				}

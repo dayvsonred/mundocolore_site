@@ -22,6 +22,66 @@ def document(kind='label', count=2):
             'barcode':'7900333550780','sale_price_cents':4750} for _ in range(count)]}
 
 
+def test_refresh_order_keeps_the_selected_customer_and_gets_new_server_prices(tmp_path):
+    store=SQLiteStore(tmp_path/'refresh.db'); calls=[]
+    current={'id':'old','status':'ready','client_id':'c1','order_id':'o1','ean':'7900333550780'}
+    updated={'id':'new','status':'ready','client_id':'c1','order_id':'o1','document':document('order')}
+    updated['document']['items'][0]['sale_price_cents']=10400
+    def request(path,method='GET',body=None):
+        calls.append((path,method,body))
+        if path.endswith('/old'): return current
+        if path == '/printing/verifications':
+            return {'id':'new','status':'needs_selection','candidates':[
+                {'client_id':'another','order_id':'o1'}, {'client_id':'c1','order_id':'o1'}]}
+        assert body == {'client_id':'c1','order_id':'o1'}
+        return updated
+    online=OnlinePrinting(SimpleNamespace(store=store),SimpleNamespace(request=request))
+    assert online.refresh_order('old')['document']['items'][0]['sale_price_cents']==10400
+    assert len(calls)==3 and calls[-1][0].endswith('/new/selection')
+    assert not any(path.endswith('/prints') for path,_,_ in calls)
+
+
+def test_refresh_order_never_switches_to_another_customer(tmp_path):
+    store=SQLiteStore(tmp_path/'refresh.db')
+    def request(path,method='GET',body=None):
+        if path.endswith('/old'):
+            return {'status':'ready','client_id':'c1','order_id':'o1','ean':'7900333550780'}
+        return {'status':'ready','client_id':'another','order_id':'o1'}
+    online=OnlinePrinting(SimpleNamespace(store=store),SimpleNamespace(request=request))
+    with pytest.raises(ValueError, match='Faça uma nova busca'):
+        online.refresh_order('old')
+
+
+def test_installment_dates_render_after_amount_and_legacy_documents_stay_undated(monkeypatch):
+    from PIL import ImageDraw
+    values=[]; original=ImageDraw.ImageDraw.text
+    def capture(self,xy,text,*args,**kwargs):
+        values.append(text);return original(self,xy,text,*args,**kwargs)
+    monkeypatch.setattr(ImageDraw.ImageDraw,'text',capture)
+    doc=document('order',1);doc['items'][0]['sale_price_cents']=79300;doc['installments']=3
+    doc['installment_schedule']=[
+        {'number':1,'amount_cents':26434,'due_date':'2026-11-10'},
+        {'number':2,'amount_cents':26433,'due_date':'2026-12-10'},
+        {'number':3,'amount_cents':26433,'due_date':'2027-01-09'}]
+    LabelRenderer().render(OnlineDocument(doc))
+    assert '2ª R$264,33  - 10/12/2026' in values
+    assert '3ª R$264,33  - 09/01/2027' in values
+    values.clear();del doc['installment_schedule'];LabelRenderer().render(OnlineDocument(doc))
+    assert '2X R$ 264,33' in values and not any('10/12/2026' in value for value in values)
+
+
+@pytest.mark.parametrize('mutation',['amount','date','count','number','type'])
+def test_invalid_installment_schedule_is_rejected(mutation):
+    doc=document('order',1);doc['installments']=1
+    doc['installment_schedule']=[{'number':1,'amount_cents':4750,'due_date':'2026-11-10'}]
+    if mutation=='amount':doc['installment_schedule'][0]['amount_cents']=4749
+    if mutation=='date':doc['installment_schedule'][0]['due_date']='2026-02-30'
+    if mutation=='count':doc['installment_schedule']=[]
+    if mutation=='number':doc['installment_schedule'][0]['number']=2
+    if mutation=='type':doc['installment_schedule'][0]['due_date']=False
+    with pytest.raises(ValueError):OnlineDocument(doc).validate()
+
+
 def test_full_names_and_long_receipt_render_without_clipping():
     renderer=LabelRenderer(); label=OnlineDocument(document())
     label.validate(); image=renderer.render(label)

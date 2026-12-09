@@ -52,8 +52,15 @@ def render_online(renderer, label):
         text(format_brl(total), 26, True)
         gap()
         text('VALOR PARCELA', 24, True)
-        for number, value in enumerate(installment_values(total, data['installments']), 1):
-            text(f'{number}X {format_brl(value)}', 22, True)
+        schedule = data.get('installment_schedule')
+        if schedule and any(row.get('due_date') for row in schedule):
+            for row in schedule:
+                due = '/'.join(reversed(row['due_date'].split('-'))) if row.get('due_date') else ''
+                value = format_brl(row['amount_cents']).replace(' ', '')
+                text(f"{row['number']}ª {value}  - {due}", 22, True)
+        else:
+            for number, value in enumerate(installment_values(total, data['installments']), 1):
+                text(f'{number}X {format_brl(value)}', 22, True)
         gap()
     qr = renderer.qr_image(label)
     bars = renderer.barcode_image(label) if data['kind'] == 'label' else None

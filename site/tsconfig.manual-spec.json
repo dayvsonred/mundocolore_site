@@ -4,6 +4,9 @@
   "include": [
     "src/app/features/public-order/public-order.spec.ts",
     "src/app/features/account/manual-admin/manual-admin.component.spec.ts",
+    "src/app/features/account/manual-admin/manual-order-export.spec.ts",
+    "src/app/features/account/manual-admin/installment-schedule.spec.ts",
+    "src/app/features/account/manual-admin/manual-item-edit-dialog.component.spec.ts",
     "src/app/core/services/manual-orders.service.spec.ts",
     "src/**/*.d.ts"
   ]

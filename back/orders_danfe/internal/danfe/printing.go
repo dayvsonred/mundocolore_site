@@ -146,6 +146,7 @@ func (s Service) PrintingLookup(ctx context.Context, in Record, user string) (Re
 }
 func (s Service) verificationResponse(ctx context.Context, v Record) (Record, error) {
 	out := Record{"id": str(v, "id"), "verification_id": str(v, "verification_id"), "status": str(v, "status"), "ean": str(v, "ean"), "kind": str(v, "kind"), "created_at": str(v, "created_at"), "candidates": v["candidates"], "message": str(v, "message")}
+	out["order_id"], out["client_id"] = str(v, "order_id"), str(v, "client_id")
 	if str(v, "status") == "ready" {
 		doc, e := s.snapshot(ctx, str(v, "snapshot_id"), str(v, "kind") == "order")
 		if e != nil {
@@ -211,11 +212,18 @@ func (s Service) SelectPrinting(ctx context.Context, id string, in Record, user 
 	if o == nil {
 		return nil, fmt.Errorf("pedido não encontrado")
 	}
+	if lookupPredatesEdit(o, v) {
+		return nil, fmt.Errorf("Itens do pedido foram editados. Faça uma nova busca antes de selecionar.")
+	}
 	rows, e := s.clientOrderRows(ctx, str(o, "id"), str(c, "id"))
 	if e != nil {
 		return nil, e
 	}
 	installments, e := s.receiptInstallments(ctx, str(o, "id"), str(c, "id"), rows)
+	if e != nil {
+		return nil, e
+	}
+	dates, e := s.receiptDates(ctx, str(o, "id"), str(c, "id"))
 	if e != nil {
 		return nil, e
 	}
@@ -243,7 +251,11 @@ func (s Service) SelectPrinting(ctx context.Context, id string, in Record, user 
 	}
 	snapshotID := str(v, "snapshot_id")
 	header := logRecord("SNAPSHOT#"+snapshotID, "META", "print_snapshot", user)
+	header["order_items_revision"] = cents(o, "items_revision")
+	header["order_pricing_revision"] = cents(o, "pricing_revision")
 	header["installments"], header["receipt_mode"] = installments, mode
+	merge(header, dates)
+	header["schedule_fingerprint"] = scheduleFingerprint(dates)
 	merge(header, Record{"document_id": snapshotID, "verification_id": str(v, "verification_id"), "customer_name": str(c, "name"), "neighborhood": str(c, "neighborhood"), "order_name": str(o, "name"), "order_id": str(o, "id"), "barcode": str(v, "ean")})
 	items := []Record{header}
 	descriptions := map[string]string{}
@@ -252,48 +264,11 @@ func (s Service) SelectPrinting(ctx context.Context, id string, in Record, user 
 		if str(r, "client_id") != str(c, "id") {
 			continue
 		}
-		item := safePrintItem(r)
+		item, err := s.receiptItem(ctx, r, prices, descriptions, str(v, "kind") == "order")
+		if err != nil {
+			return nil, err
+		}
 		item["receipt_position"] = position
-		vk := variant(str(r, "code"), str(r, "size"), str(r, "color"))
-		desc, ok := descriptions[vk]
-		if !ok {
-			notes, er := s.invoiceMatches(ctx, r)
-			if er != nil {
-				return nil, er
-			}
-			if len(notes) > 0 {
-				desc = str(notes[0], "xProd")
-			}
-			if desc == "" {
-				catalog, err := all(ctx, s.DB, s.Products, "product-id", str(r, "code"), "")
-				if err != nil {
-					return nil, err
-				}
-				for _, p := range catalog {
-					if str(p, "collection_key") == str(r, "collection_key") {
-						desc = str(p, "description")
-						if desc == "" {
-							desc = str(p, "name")
-						}
-						if desc != "" {
-							break
-						}
-					}
-				}
-			}
-			if desc == "" {
-				desc = "Descrição não cadastrada"
-			}
-			descriptions[vk] = desc
-		}
-		item["description"] = desc
-		if str(v, "kind") == "order" {
-			fields, err := prices.receiptFields(r)
-			if err != nil {
-				return nil, err
-			}
-			merge(item, fields)
-		}
 		merge(item, Record{"pk": "SNAPSHOT#" + snapshotID, "sk": "ITEM#" + str(r, "id"), "entity_type": "snapshot_item"})
 		items = append(items, item)
 	}
@@ -311,7 +286,7 @@ func (s Service) SelectPrinting(ctx context.Context, id string, in Record, user 
 	v["revision"] = old + 1
 	v["status"] = "ready"
 	delete(v, "build_until")
-	if e = s.DB.Atomic(ctx, []Change{{Table: s.Logs, Item: v, Revision: old}, {Table: s.Logs, Item: link, Create: true}, s.logChange("selected", id, user, Record{"order_id": str(o, "id"), "client_id": str(c, "id")})}); e != nil {
+	if e = s.DB.Atomic(ctx, []Change{{Table: s.Logs, Item: v, Revision: old}, {Table: s.Logs, Item: link, Create: true}, {Table: s.Orders, Item: o, Revision: revision(o)}, s.logChange("selected", id, user, Record{"order_id": str(o, "id"), "client_id": str(c, "id")})}); e != nil {
 		return nil, e
 	}
 	return s.verificationResponse(ctx, v)
@@ -453,6 +428,9 @@ func (s Service) snapshot(ctx context.Context, id string, includeReceiptPrices b
 		out["total_sale_price_cents"] = total
 		out["installments"] = installmentCount(h["installments"])
 		out["receipt_mode"] = str(h, "receipt_mode")
+		if err := addInstallmentSchedule(out, h); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -510,6 +488,10 @@ func (s Service) PreparePrint(ctx context.Context, vid string, in Record, user s
 	if link == nil || link["revoked"] == true {
 		return nil, fmt.Errorf("QR público revogado; faça uma nova verificação")
 	}
+	orderCondition, e := s.printOrderCondition(ctx, v)
+	if e != nil {
+		return nil, e
+	}
 	if str(in, "transport") != "mock" && str(in, "transport") != "windows" && str(in, "transport") != "usb" {
 		return nil, fmt.Errorf("transporte inválido")
 	}
@@ -519,7 +501,7 @@ func (s Service) PreparePrint(ctx context.Context, vid string, in Record, user s
 	p["order_name"] = str(v, "order_name")
 	p["ean"] = str(v, "ean")
 	merge(p, Record{"id": pid, "verification_record_id": vid, "verification_id": str(v, "verification_id"), "snapshot_id": str(v, "snapshot_id"), "kind": str(v, "kind"), "order_id": str(v, "order_id"), "client_id": str(v, "client_id"), "transport": str(in, "transport"), "device_id": str(in, "device_id"), "reprint": in["reprint"] == true, "status": "prepared", "g1pk": "PRINTS", "g1sk": now() + "#" + pid})
-	changes := []Change{{Table: s.Logs, Item: p, Create: true}}
+	changes := []Change{{Table: s.Logs, Item: p, Create: true}, orderCondition}
 	if str(v, "kind") == "label" {
 		b, _ := json.Marshal(v["matched_item_ids"])
 		var ids []string
@@ -716,4 +698,51 @@ func (s Service) RevokePublic(ctx context.Context, id, user string) (Record, err
 	r["revoked"] = true
 	e = s.DB.Atomic(ctx, []Change{{Table: s.Logs, Item: r, Revision: rev}, s.logChange("public_revoked", id, user, Record{})})
 	return Record{"revoked": true}, e
+}
+
+// receiptItem supplies identical item descriptions, barcodes and sale prices to
+// authenticated exports and newly prepared full-order print documents.
+func (s Service) receiptItem(ctx context.Context, r Record, prices *pricing, descriptions map[string]string, includePrices bool) (Record, error) {
+	item := safePrintItem(r)
+	vk := variant(str(r, "code"), str(r, "size"), str(r, "color"))
+	desc, ok := descriptions[vk]
+	if !ok {
+		notes, er := s.invoiceMatches(ctx, r)
+		if er != nil {
+			return nil, er
+		}
+		if len(notes) > 0 {
+			desc = str(notes[0], "xProd")
+		}
+		if desc == "" {
+			catalog, err := all(ctx, s.DB, s.Products, "product-id", str(r, "code"), "")
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range catalog {
+				if str(p, "collection_key") == str(r, "collection_key") {
+					desc = str(p, "description")
+					if desc == "" {
+						desc = str(p, "name")
+					}
+					if desc != "" {
+						break
+					}
+				}
+			}
+		}
+		if desc == "" {
+			desc = "Descrição não cadastrada"
+		}
+		descriptions[vk] = desc
+	}
+	item["description"] = desc
+	if includePrices {
+		fields, err := prices.receiptFields(r)
+		if err != nil {
+			return nil, err
+		}
+		merge(item, fields)
+	}
+	return item, nil
 }

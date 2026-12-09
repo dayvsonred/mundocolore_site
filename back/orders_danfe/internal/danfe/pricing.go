@@ -208,6 +208,17 @@ func (p *pricing) manual(item Record) (Record, error) {
 		merge(v, priceFields(cost, spread, source))
 	}
 	v["bipado"] = item["bipado"] == true
+	v["use_csv_price"] = item["use_csv_price"] == true
+	v["sale_base_cents"], v["sale_base_source"] = v["cost_price_cents"], v["price_source"]
+	if item["use_csv_price"] == true {
+		spread, err := spreadBPS(v["spread_percent"])
+		if err != nil {
+			return nil, err
+		}
+		base := cents(item, "value_cents")
+		v["sale_price_cents"] = priceFields(base, spread, "csv")["sale_price_cents"]
+		v["sale_base_cents"], v["sale_base_source"] = base, "csv"
+	}
 	return v, nil
 }
 

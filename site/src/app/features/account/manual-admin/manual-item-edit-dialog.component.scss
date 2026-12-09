@@ -1,0 +1,18 @@
+:host { display: block; color: #263238; }
+.hint { color: #546e7a; font-size: .9rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+label { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; }
+input, button { font: inherit; min-height: 42px; border: 1px solid #b0bec5; border-radius: 5px; padding: .5rem .7rem; box-sizing: border-box; }
+input { width: 100%; }
+button { background: #f5f7f8; cursor: pointer; margin-left: .5rem; }
+button.primary { background: #674191; color: white; border-color: #674191; }
+button:disabled { opacity: .55; cursor: default; }
+.error { color: #8e2017; background: #ffebe8; padding: .8rem; }
+.preview { border-top: 1px solid #ddd; }
+h3 { font-size: 1.1rem; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; }
+th, td { border-bottom: 1px solid #ddd; padding: .6rem; vertical-align: top; overflow-wrap: anywhere; }
+td { min-width: 110px; }
+@media (max-width: 600px) { .fields { grid-template-columns: 1fr; gap: 0; } }

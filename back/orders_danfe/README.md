@@ -36,6 +36,8 @@ opcional. Downloads exigem administrador e geram links válidos por cinco minuto
 | POST | `/orders-manual` | Criar pedido com `name` e `collection_key` existente |
 | GET | `/orders-manual` | Pedidos |
 | GET | `/orders-manual/{id}` | Itens, vínculos e histórico |
+| GET | `/orders-manual/{id}/item-options` | Tamanhos de todos os itens concluídos do pedido |
+| PATCH | `/orders-manual/{id}/items/{item_id}` | Conferir e confirmar a correção de uma unidade |
 | POST | `/orders-manual/{id}/import-file` | Prévia/importação CSV |
 | GET | `/orders-manual/clients/{id}/orders` | Todos os itens do cliente |
 | GET/POST | `/customers-manual` | Listar/criar clientes |
@@ -45,6 +47,30 @@ As listagens e detalhes usam `limit` (1–100), `cursor` e retornam `next_cursor
 Filtros: `brand`, `year`, `collection_key`, `order_id`; clientes aceitam `q` e
 `status`; pedidos aceitam `q` para nome. Filtros são aplicados à página consultada:
 uma página vazia com `next_cursor` ainda pode ter resultados nas páginas seguintes.
+
+O detalhe de pedidos manuais aceita `client`, `code`, `color` (busca parcial sem
+distinção de maiúsculas ou acentos), `size` (tamanhos numéricos equivalentes),
+`checked=true|false`, `invoice_status=linked|pending`, `invoice_q` (EAN, código ou
+chave da nota), `cost_min_cents`, `cost_max_cents`, `sale_min_cents` e
+`sale_max_cents`. Valores monetários são inteiros não negativos em centavos e
+consideram os preços efetivos, incluindo o XML/spread. A API percorre páginas
+internas para preencher o resultado, com até 20 consultas por requisição; buscas
+esparsas podem retornar poucos/nenhum item com `next_cursor`, permitindo continuar
+em **Carregar mais itens**. O cursor pertence ao pedido e aos filtros aplicados;
+alterar filtros exige recomeçar sem cursor.
+
+A edição envia somente `code`, `color`, `size`, `reason`, `expected_revision`
+(use `0` em registros antigos) e `dry_run: true`. A resposta tem `before`, `item`
+e `preview_token`, com vínculos e preços reavaliados. Para confirmar, repita os
+campos com `dry_run: false` e o `preview_token` recebido. Os campos têm até 200
+caracteres; roupa/cor/tamanho não aceitam `#` nem caracteres de controle. Campos
+extras são rejeitados. Um conflito de versão, preço ou reserva retorna HTTP 409
+e exige atualizar/conferir novamente. Unidades bipadas precisam ter a conferência
+desfeita antes; reservas de impressão precisam ser resolvidas pelo fluxo existente.
+A gravação do item, índice de variante, versão do pedido e auditoria
+`manual_item_updated` é transacional. O custo original do CSV é preservado como
+fallback; a nota fiscal original não é editada. Uma correção invalida buscas
+anteriores para novas impressões/relatórios, sem reescrever snapshots históricos.
 
 ## Importação
 
@@ -201,6 +227,94 @@ QR público continuam sem dados financeiros; a resposta pública usa uma lista
 explícita de campos, mesmo quando o snapshot guarda valores de venda.
 O timestamp do evento e o de recebimento são guardados separadamente. Não há
 liberação automática de uma reserva cujo envio ficou incerto.
+
+## Base de venda por item e exportação do cliente
+
+`GET /customers-manual` aceita `q` (nome ou telefone), `name`, `phone`,
+`neighborhood`, `city`, `state` e `status` (`draft`/`complete`). Os filtros são
+combinados e percorrem as páginas do índice para preencher a página de resultados.
+Nomes/endereço ignoram acentos e caixa; telefones ignoram pontuação; UF é exata.
+O cursor é vinculado aos filtros. A leitura consistente dos cadastros evita
+filtrar pelos valores antigos da projeção do índice logo após uma edição.
+
+O campo original `value_cents` do CSV é preservado; valores vazios continuam
+normalizados para zero. `use_csv_price` ausente equivale a `false` e mantém a
+prioridade atual de custo XML/CSV. Quando `true`, a venda usa `value_cents`,
+inclusive zero, com o mesmo spread da nota/coleção e arredondamento em centavos.
+`cost_price_cents` mantém o custo original; `sale_base_cents` e
+`sale_base_source` identificam a base efetivamente utilizada.
+
+- `PATCH /orders-manual/{order_id}/clients/{client_id}/pricing`: corpo
+  `{"items":[{"id":"...","expected_revision":0,"use_csv_price":true}]}`.
+  Aceita de 1 a 90 unidades por transação. Atualiza preço, revisão do pedido e
+  auditoria atomicamente. Permite unidades bipadas, preservando a conferência;
+  reservas pendentes e revisões desatualizadas impedem a alteração.
+- `GET /orders-manual/clients/{client_id}/orders`: aceita `order_id`, `code`,
+  `color`, `size`, `checked=true|false` e `use_csv_price=true|false`, além dos
+  filtros de preços/DANFE. O cursor pertence ao cliente e aos filtros. As unidades
+  são relidas consistentemente após a consulta no índice para evitar preços e
+  estados de conferência desatualizados logo após salvar.
+- `GET /orders-manual/clients/{client_id}/order-options`: todos os pedidos do
+  cliente com nome, identificação e parcelamento efetivo.
+- `GET /orders-manual/{order_id}/clients/{client_id}/document`: documento
+  administrativo completo, ou filtrado pelos mesmos filtros dos itens. Contém
+  cliente, bairro, descrição, variante, código de barras, bases, venda, total e
+  parcelas. É somente leitura, sem criar impressão, QR público ou bipagem.
+- `POST /orders-manual/{order_id}/clients/{client_id}/document`: consulta
+  administrativa de unidades selecionadas, com corpo `{"item_ids":["..."]}`.
+  Exige de 1 a 50000 identificadores distintos, válidos, importados por completo
+  e pertencentes ao cliente/pedido informados. Rejeita itens de outro cliente ou
+  pedido. Lê os preços atuais e soma apenas as unidades selecionadas, preservando
+  a configuração de parcelas resolvida no pedido original. A resposta inclui
+  `export_scope: "selected"`. Não altera preços, conferência, reservas ou logs;
+  o GET completo/filtrado e os contratos `/printing` permanecem os mesmos.
+
+Novos comprovantes usam a mesma função de descrição e preço da exportação.
+Alterar `use_csv_price` incrementa `pricing_revision`: um comprovante preparado
+anteriormente exige nova busca antes de uma nova tentativa de impressão.
+Snapshots e tentativas históricas permanecem intactos. A resposta autenticada da
+verificação inclui `client_id` e `order_id` para atualizar o documento no app de
+etiquetas sem trocar a seleção. O QR público permanece sem valores financeiros.
+Não é necessária migração de tabelas. Publique o backend antes do frontend.
+
+## Vencimentos do parcelamento
+
+Campos opcionais `installment_start_date` (`AAAA-MM-DD`) e `fixed_due_day`
+(booleano) são aceitos no cadastro do cliente. Sem data individual, o pedido
+herda o padrão do grupo; ajustes em `ORDER#/CLIENT#` têm prioridade. Limpar a
+data individual volta à herança. Esses campos são independentes do número de
+parcelas: um registro contendo apenas datas não fixa o padrão de três parcelas
+nem impede herdar a quantidade configurada na nota.
+
+- `GET /orders-manual/{id}/installment-dates`: cabeçalho do grupo, clientes
+  importados por completo e revisões das configurações individuais.
+- `PATCH /orders-manual/{id}/installment-dates`: `installment_start_date`,
+  `fixed_due_day` e `expected_revision`. Atualiza o padrão, com revisão e
+  auditoria. Datas vazias removem o padrão do grupo e preservam ajustes individuais.
+- `POST /orders-manual/{id}/installment-dates`: `schedule_revision` e
+  `clients: [{id, expected_revision}]`, até 90 por transação. Aplica o padrão
+  aos vínculos cliente/pedido existentes e preserva a quantidade de parcelas e
+  outros grupos do mesmo cliente. Conflitos impedem o lote inteiro; a interface
+  informa lotes concluídos se um lote seguinte falhar.
+- `PATCH /orders-manual/{order_id}/clients/{client_id}/receipt-settings`
+  também aceita somente datas, ou `inherit_dates: true` e `expected_revision`
+  para remover o ajuste e voltar à data do cliente/padrão. Pedidos antigos que
+  enviam apenas `installments` preservam as datas.
+
+Sem dia fixo, a parcela N vence na data inicial mais `(N-1)*30` dias corridos.
+Com dia fixo, usa o dia da data inicial em cada mês, limitado ao último dia do
+mês e retornando ao dia original no próximo mês. Exemplo: 31/01/2027,
+28/02/2027, 31/03/2027. O calendário usa datas civis em UTC, sem conversão de fuso.
+
+Documentos autenticados incluem `installment_schedule`, com `number`,
+`amount_cents` e `due_date` (ISO ou vazio), além da data inicial e flag efetivas.
+Os valores mantêm a distribuição inteira dos centavos. Exportações selecionadas
+e recibos de bipados/últimos bipados usam seus próprios subtotais e o mesmo
+calendário. Snapshots guardam as datas da preparação; uma alteração exige
+atualizar o documento antes de uma nova impressão. Snapshots legados sem datas
+permanecem sem datas, e o QR público não recebe informações do parcelamento.
+Não é necessária migração de tabelas. Atualize também o app de etiquetas para
+exibir e validar os vencimentos recebidos da API.
 
 ## Verificação e publicação
 

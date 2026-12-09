@@ -157,6 +157,8 @@ class OnlinePageMixin:
         if data['status']!='ready':
             note(panel,data.get('message') or 'Nenhum pedido encontrado para este código.').pack(anchor='w',padx=20,pady=12);return
         doc=data['document']
+        button(panel,'Atualizar valores do pedido',self.online_refresh_order).pack(fill='x',padx=20,pady=6)
+        note(panel,'Após salvar Valor planilha no site, atualize os valores e confira a nova prévia antes de imprimir.',wraplength=700).pack(anchor='w',padx=20,pady=6)
         if self.edit_verification != data['id']:
             self.edit_verification = data['id']
             for key,variable in self.online_fields.items(): variable.set(doc.get(key) or '')
@@ -285,6 +287,16 @@ class OnlinePageMixin:
                 self.online_loaded(data)
                 self.notify('Bairro atualizado no cadastro e no documento do pedido.')
         self.run_task(lambda:self.online.update_neighborhood(vid,value),updated)
+
+    def online_refresh_order(self):
+        if self.busy or not self.online_data or self.online_data['status'] != 'ready': return
+        vid=self.online_data['id'];code=self.online_code;generation=self.online_generation
+        def loaded(data):
+            if self.online_result_current(code,generation):
+                self.last_online_item='';self.last_online_status='';self.edit_verification=None
+                self.online_loaded(data)
+                self.notify('Valores atualizados com as opções salvas no site. Confira a prévia antes de imprimir.')
+        self.run_task(lambda:self.online.refresh_order(vid),loaded)
 
     def online_update_installments(self):
         if self.busy or not self.online_data or self.online_data['status']!='ready': return

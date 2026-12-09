@@ -257,8 +257,10 @@ class ManualImportDialog(QDialog):
                        ("sale_price_cents", "Valor de venda"), ("spread_percent", "Spread (%)"), ("notes", "Observação")]
             self.status.setText(f"{preview.get('total_rows', len(rows))} linhas · {len(rows)} válidas · {len(preview.get('clients', []))} clientes · {preview.get('repeated_rows', 0)} repetições preservadas")
             defaults = ("Tamanho vazio, nulo ou zero: U (tamanho único). "
+                        "Valor CSV vazio: 0; o valor da planilha fica salvo no pedido. "
                         "Custo: vUnCom do DANFE-XML tem prioridade sobre o valor do CSV; sem ambos, 0. "
-                        "Venda = custo + spread da coleção ou da nota vinculada.")
+                        "Venda = base × (1 + spread/100). Em Clientes manuais, marque Valor planilha e salve "
+                        "para usar o valor CSV como base, inclusive quando for zero.")
             self.details.setPlainText(defaults + "\n" + ("\n".join(preview.get("errors", [])) or "Novos clientes serão criados como rascunho. Revise os cadastros existentes abaixo."))
             for name, candidates in result.get("client_candidates", {}).items():
                 if not candidates:

@@ -32,6 +32,21 @@ class OnlinePrinting:
     def select(self, verification_id, candidate):
         return self.api.request(f'/printing/verifications/{verification_id}/selection', 'POST', {'client_id': candidate['client_id'], 'order_id': candidate['order_id']})
 
+    def refresh_order(self, verification_id):
+        current = self.api.request(f'/printing/verifications/{verification_id}')
+        if current.get('status') != 'ready' or not current.get('client_id') or not current.get('order_id'):
+            raise ValueError('Faça uma nova busca e selecione o cliente e o pedido para atualizar os valores.')
+        refreshed = self.lookup(current['ean'], 'order')
+        if refreshed.get('status') == 'needs_selection':
+            choice = next((candidate for candidate in refreshed.get('candidates', [])
+                if candidate.get('client_id') == current['client_id'] and candidate.get('order_id') == current['order_id']), None)
+            if choice:
+                return self.select(refreshed['id'], choice)
+        elif (refreshed.get('status') == 'ready' and refreshed.get('client_id') == current['client_id']
+                and refreshed.get('order_id') == current['order_id']):
+            return refreshed
+        raise ValueError('Este cliente e pedido não estão disponíveis para o código. Faça uma nova busca.')
+
     def update_neighborhood(self, verification_id, value):
         value = presentation_values({'neighborhood':value})['neighborhood']
         return self.api.request(f'/printing/verifications/{verification_id}/neighborhood', 'PATCH', {'neighborhood':value})

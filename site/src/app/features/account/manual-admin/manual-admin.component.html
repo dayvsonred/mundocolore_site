@@ -11,10 +11,16 @@
     </ng-container>
     <ng-container *ngIf="view === 'customers-manual'">
       <label>Nome ou telefone<input [(ngModel)]="filters['q']" (keyup.enter)="load()"></label>
+      <label>Nome do cliente<input [(ngModel)]="filters['name']" maxlength="200" (keyup.enter)="load()" [disabled]="loading"></label>
+      <label>Telefone<input [(ngModel)]="filters['phone']" maxlength="40" (keyup.enter)="load()" [disabled]="loading"></label>
+      <label>Bairro<input [(ngModel)]="filters['neighborhood']" maxlength="200" (keyup.enter)="load()" [disabled]="loading"></label>
+      <label>Cidade<input [(ngModel)]="filters['city']" maxlength="200" (keyup.enter)="load()" [disabled]="loading"></label>
+      <label>UF<input [(ngModel)]="filters['state']" maxlength="2" placeholder="Ex.: SP" (keyup.enter)="load()" [disabled]="loading"></label>
       <label>Situação<select [(ngModel)]="filters['status']"><option value="">Todas</option><option value="draft">Rascunho</option><option value="complete">Concluído</option></select></label>
     </ng-container>
     <label *ngIf="view === 'orders-manual'">Nome do pedido<input [(ngModel)]="filters['q']" (keyup.enter)="load()"></label>
     <button (click)="load()" [disabled]="loading">Filtrar</button>
+    <button *ngIf="view === 'customers-manual'" (click)="clearListFilters()" [disabled]="loading">Limpar filtros</button>
     <button *ngIf="view === 'customers-manual'" (click)="openCustomer()" [disabled]="loading">Novo cliente</button>
   </div>
 
@@ -24,9 +30,21 @@
 
   <div class="panel table-wrap">
     <table><thead><tr><th>{{ view === 'danfe' ? 'Nota / arquivo' : 'Nome' }}</th><th>{{ view === 'customers-manual' ? 'Telefone' : 'Marca / coleção' }}</th><th>{{ view === 'customers-manual' ? 'Situação' : 'Importação' }}</th><th>Ações</th></tr></thead>
-      <tbody><tr *ngFor="let row of rows"><td>{{ row.name || row.filename }}<small *ngIf="view === 'danfe'">{{ row.key }}</small></td><td>{{ view === 'customers-manual' ? row.phone : row.brand + ' / ' + row.year + ' / ' + row.collection }}</td><td>{{ view === 'customers-manual' ? (row.status === 'draft' ? 'Rascunho' : 'Concluído') : (row.created_at | date:'dd/MM/yyyy HH:mm') }}</td><td><button [disabled]="loading" (click)="view === 'customers-manual' ? openCustomer(row.id) : view === 'danfe' ? openInvoice(row.key) : openOrder(row)">Abrir</button><ng-container *ngIf="view === 'danfe'"><small>Spread: {{ row.spread_percent ?? 0 | number:'1.0-2' }}%</small><button (click)="editInvoiceSpread(row)" [disabled]="loading">Atualizar spread</button><button (click)="reprocessInvoice(row)" [disabled]="loading" title="Recalcular a venda com o custo do XML e o spread atual da coleção">Reprocessar</button><label>Parcelamento padrão da nota<input type="number" min="1" max="360" step="1" [(ngModel)]="invoiceInstallments[row.key]" [disabled]="loading"></label><button (click)="saveInvoiceInstallments(row)" [disabled]="loading">Atualizar parcelamento</button></ng-container></td></tr>
+      <tbody><tr *ngFor="let row of rows"><td><button class="client-name" *ngIf="view === 'customers-manual'; else recordName" (click)="openCustomer(row.id)" [disabled]="loading">{{ row.name }}</button><ng-template #recordName>{{ row.name || row.filename }}</ng-template><small *ngIf="view === 'danfe'">{{ row.key }}</small></td><td>{{ view === 'customers-manual' ? row.phone : row.brand + ' / ' + row.year + ' / ' + row.collection }}</td><td>{{ view === 'customers-manual' ? (row.status === 'draft' ? 'Rascunho' : 'Concluído') : (row.created_at | date:'dd/MM/yyyy HH:mm') }}</td><td><button [disabled]="loading" (click)="view === 'customers-manual' ? openCustomer(row.id) : view === 'danfe' ? openInvoice(row.key) : openOrder(row)">Abrir</button><button *ngIf="view === 'orders-manual'" (click)="editOrderDates(row)" [disabled]="loading">Editar datas do parcelamento</button><ng-container *ngIf="view === 'danfe'"><small>Spread: {{ row.spread_percent ?? 0 | number:'1.0-2' }}%</small><button (click)="editInvoiceSpread(row)" [disabled]="loading">Atualizar spread</button><button (click)="reprocessInvoice(row)" [disabled]="loading" title="Recalcular a venda com o custo do XML e o spread atual da coleção">Reprocessar</button><label>Parcelamento padrão da nota<input type="number" min="1" max="360" step="1" [(ngModel)]="invoiceInstallments[row.key]" [disabled]="loading"></label><button (click)="saveInvoiceInstallments(row)" [disabled]="loading">Atualizar parcelamento</button></ng-container></td></tr>
       <tr *ngIf="!rows.length && !loading"><td colspan="4">Nenhum registro nesta página.</td></tr></tbody>
     </table><button *ngIf="next" (click)="load(true)" [disabled]="loading">Carregar mais registros</button>
+  </div>
+
+  <div class="panel schedule-panel" *ngIf="orderDates">
+    <div class="inline"><h2>Datas do parcelamento — {{ orderDates.name }}</h2><button (click)="closeOrderDates()" [disabled]="loading">Fechar datas</button></div>
+    <p>{{ orderDates.brand }} · {{ orderDates.year }} · {{ orderDates.collection }} · {{ orderDateClients.length }} cliente(s) neste grupo.</p>
+    <div class="fields"><label>Data início parcelamento<input type="date" [(ngModel)]="orderDateStart" (ngModelChange)="orderDateFixed = $event ? orderDateFixed : false; orderDateApplyAll = $event ? orderDateApplyAll : false" [disabled]="loading"></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="orderDateFixed" [disabled]="loading || !orderDateStart">Vencimento dia fixo</label></div>
+    <p>Sem dia fixo: somar 30 dias corridos. Com dia fixo: manter o dia nos meses seguintes, usando o último dia do mês quando necessário.</p>
+    <p *ngIf="orderDateStart">Prévia (3 parcelas): {{ datePreview(orderDateStart,orderDateFixed) || 'Data inválida' }}</p>
+    <label class="check"><input type="checkbox" [(ngModel)]="orderDateApplyAll" [disabled]="loading || !orderDateStart || !orderDateClients.length">Aplicar também aos {{ orderDateClients.length }} clientes existentes, substituindo datas individuais somente neste grupo</label>
+    <p>Ao salvar somente o padrão, clientes sem ajuste individual herdam estas datas, inclusive em pedidos já importados. A quantidade de parcelas é preservada.</p>
+    <button class="primary" (click)="saveOrderDates()" [disabled]="loading">{{ orderDateApplyAll ? 'Salvar padrão e aplicar aos clientes' : 'Salvar padrão do grupo' }}</button>
   </div>
 
   <div class="panel" *ngIf="spreadInvoice">
@@ -47,11 +65,41 @@
   </div>
 
   <div class="panel" *ngIf="selectedOrder && !selectedInvoice">
-    <div class="inline"><h2>{{ selectedOrder.name }}</h2><button (click)="selectedOrder = undefined; preview = undefined; fileBody = undefined; file = undefined">Fechar pedido</button></div>
+    <div class="inline"><h2>{{ selectedOrder.name }}</h2><button (click)="closeOrder()">Fechar pedido</button></div>
     <p>{{ selectedOrder.brand }} · {{ selectedOrder.year }} · {{ selectedOrder.collection }}</p>
     <label>Importar pedidos CSV<input type="file" accept=".csv,text/csv" (change)="chooseFile($event, 'csv')" [disabled]="loading"></label>
     <label class="check"><input type="checkbox" [(ngModel)]="intentional" (ngModelChange)="preview = undefined; fileBody = undefined">Registrar novamente como uma nova compra intencional</label>
-    <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Conferência</th><th>Preço de custo</th><th>Valor de venda</th><th>DANFE</th></tr></thead><tbody><tr *ngFor="let item of detailItems"><td><button (click)="openCustomer(item.client_id)" [disabled]="loading">{{ item.client_name }}</button></td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td><td>{{ item.bipado ? "Bipado" : "Não bipado" }}<small *ngIf="item.bipado_at">{{ item.bipado_at | date:"dd/MM/yyyy HH:mm:ss" }}</small><button *ngIf="item.bipado" (click)="uncheck(item)" [disabled]="loading">Desfazer conferência</button></td><td>{{ (item.cost_price_cents || 0) / 100 | currency:'BRL' }}<small>{{ item.price_source === 'danfe_xml' ? 'DANFE-XML' : item.price_source === 'csv' ? 'CSV' : 'Sem custo informado' }}</small></td><td>{{ (item.sale_price_cents || 0) / 100 | currency:'BRL' }}<small>Spread {{ item.spread_percent || 0 | number:'1.0-2' }}%</small></td><td><ng-container *ngIf="item.invoices?.length; else pending"><button *ngFor="let note of item.invoices" (click)="openInvoice(note['invoice_key'])" [disabled]="loading">{{ note.cEAN || note.cProd }}</button></ng-container><ng-template #pending>Pendente de vínculo</ng-template></td></tr></tbody></table></div>
+    <form class="item-filter-panel" (ngSubmit)="applyItemFilters()" aria-label="Filtrar itens do pedido">
+      <h3>Filtrar itens deste pedido</h3>
+      <div class="filters">
+        <label>Cliente<input name="itemClient" [(ngModel)]="itemFilters.client" placeholder="Nome do cliente" maxlength="200" [disabled]="loading"></label>
+        <label>Roupa<input name="itemCode" [(ngModel)]="itemFilters.code" placeholder="Código da roupa" maxlength="200" [disabled]="loading"></label>
+        <label>Cor<input name="itemColor" [(ngModel)]="itemFilters.color" placeholder="Nome ou código" maxlength="200" [disabled]="loading"></label>
+        <label>Tamanho<select name="itemSize" [(ngModel)]="itemFilters.size" [disabled]="loading"><option value="">Todos</option><option *ngFor="let size of orderSizes" [value]="size">{{ size }}</option></select></label>
+        <label>Conferência<select name="itemChecked" [(ngModel)]="itemFilters.checked" [disabled]="loading"><option value="">Todas</option><option value="true">Bipados</option><option value="false">Não bipados</option></select></label>
+        <fieldset class="price-range"><legend>Preço de custo (R$)</legend><div><label>Mínimo<input name="itemCostMin" type="number" min="0" step="0.01" [(ngModel)]="itemFilters.cost_min" [disabled]="loading"></label><label>Máximo<input name="itemCostMax" type="number" min="0" step="0.01" [(ngModel)]="itemFilters.cost_max" [disabled]="loading"></label></div></fieldset>
+        <fieldset class="price-range"><legend>Valor de venda (R$)</legend><div><label>Mínimo<input name="itemSaleMin" type="number" min="0" step="0.01" [(ngModel)]="itemFilters.sale_min" [disabled]="loading"></label><label>Máximo<input name="itemSaleMax" type="number" min="0" step="0.01" [(ngModel)]="itemFilters.sale_max" [disabled]="loading"></label></div></fieldset>
+        <label>DANFE<select name="itemInvoiceStatus" [(ngModel)]="itemFilters.invoice_status" [disabled]="loading"><option value="">Todas</option><option value="linked">Vinculadas</option><option value="pending">Pendentes de vínculo</option></select></label>
+        <label>EAN / código / chave da DANFE<input name="itemInvoiceQuery" [(ngModel)]="itemFilters.invoice_q" maxlength="200" [disabled]="loading"></label>
+      </div>
+      <div class="inline"><button type="submit" class="primary" [disabled]="loading">Filtrar itens</button><button type="button" (click)="clearItemFilters()" [disabled]="loading">Limpar filtros</button></div>
+      <p class="filter-hint">A busca considera todos os itens do pedido, inclusive os ainda não carregados.</p>
+    </form>
+    <p role="status" *ngIf="!loading">{{ detailItems.length }} item(ns) {{ hasItemFilters ? 'encontrado(s) com os filtros' : 'carregado(s)' }}{{ detailNext ? ' · Há mais itens para consultar.' : '.' }}</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Cliente</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Conferência</th><th>Preço de custo</th><th>Valor de venda</th><th>DANFE</th><th>Ações</th></tr></thead>
+      <tbody><tr *ngFor="let item of detailItems">
+        <td><button (click)="openCustomer(item.client_id)" [disabled]="loading">{{ item.client_name }}</button></td>
+        <td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td>
+        <td>{{ item.bipado ? 'Bipado' : 'Não bipado' }}<small *ngIf="item.bipado_at">{{ item.bipado_at | date:'dd/MM/yyyy HH:mm:ss' }}</small><button *ngIf="item.bipado" (click)="uncheck(item)" [disabled]="loading">Desfazer conferência</button></td>
+        <td>{{ (item.cost_price_cents || 0) / 100 | currency:'BRL' }}<small>{{ item.price_source === 'danfe_xml' ? 'DANFE-XML' : item.price_source === 'csv' ? 'CSV' : 'Sem custo informado' }}</small></td>
+        <td>{{ (item.sale_price_cents || 0) / 100 | currency:'BRL' }}<small>Spread {{ item.spread_percent || 0 | number:'1.0-2' }}%</small></td>
+        <td><ng-container *ngIf="item.invoices?.length; else pending"><button *ngFor="let note of item.invoices" (click)="openInvoice(note['invoice_key'])" [disabled]="loading">{{ note.cEAN || note.cProd }}</button></ng-container><ng-template #pending>Pendente de vínculo</ng-template></td>
+        <td class="item-actions"><button (click)="editItem(item)" [disabled]="loading || item.bipado || !!item.reservation_id || !!item.edit_blocked_reason">Editar item</button><small *ngIf="item.edit_blocked_reason">{{ item.edit_blocked_reason }}</small></td>
+      </tr>
+      <tr *ngIf="!detailItems.length && !loading"><td colspan="9">{{ detailNext ? 'Nenhum resultado neste trecho. Continue em Carregar mais itens para consultar o restante do pedido.' : hasItemFilters ? 'Nenhum item encontrado com os filtros informados.' : 'Este pedido ainda não tem itens.' }}</td></tr>
+      </tbody>
+    </table></div>
     <button *ngIf="detailNext" (click)="openOrder(selectedOrder, true)" [disabled]="loading">Carregar mais itens</button>
     <h3>Histórico de importações</h3><p *ngFor="let entry of history">{{ entry.filename }} · {{ entry.row_count }} itens · {{ entry.status === 'complete' ? 'Concluída' : 'Em processamento / aguardando reenvio' }}</p>
   </div>
@@ -81,11 +129,64 @@
     <div class="inline"><button (click)="prepareDownload('xml')" [disabled]="loading">Preparar download do XML</button><button *ngIf="selectedInvoice['pdf_key']" (click)="prepareDownload('pdf')" [disabled]="loading">Preparar download do PDF</button><a *ngIf="documentURL" [href]="documentURL" target="_blank" rel="noopener noreferrer">Baixar documento (link válido por 5 minutos)</a></div>
     <details><summary>Cabeçalho</summary><pre>{{ selectedInvoice.header | json }}</pre></details><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>EAN</th><th>Quantidade</th><th>Preço de custo</th><th>Valor de venda</th></tr></thead><tbody><tr *ngFor="let item of detailItems"><td>{{ item.cProd }}</td><td>{{ item.xProd }}</td><td>{{ item.cEAN }}</td><td>{{ item.qCom }}</td><td>{{ (item.cost_price_cents || 0) / 100 | currency:'BRL' }}</td><td>{{ (item.sale_price_cents || 0) / 100 | currency:'BRL' }}<small>Spread {{ item.spread_percent || 0 | number:'1.0-2' }}%</small></td></tr></tbody></table></div><button *ngIf="detailNext" (click)="openInvoice(selectedInvoice.key, true)" [disabled]="loading">Carregar mais itens</button></div>
 
-  <div class="panel" *ngIf="customer"><div class="inline"><h2>Cadastro do cliente</h2><button (click)="customer = undefined">Fechar cadastro</button></div>
+  <div class="panel" *ngIf="customer"><div class="inline"><h2>Cadastro do cliente</h2><button (click)="closeCustomer()">Fechar cadastro</button></div>
     <p>O rascunho pode ser salvo a qualquer momento. Para concluir, preencha nome, telefone, logradouro, número, bairro, cidade e UF.</p>
     <div class="fields"><label *ngFor="let field of customerFields">{{ field[1] }}<input [(ngModel)]="customer[field[0]]" [attr.type]="field[0] === 'email' ? 'email' : field[0] === 'phone' ? 'tel' : 'text'" maxlength="2000"></label><label>Situação<select [(ngModel)]="customer.status"><option value="draft">Rascunho</option><option value="complete">Concluído</option></select></label></div>
-    <div class="inline" *ngFor="let order of customerOrders"><label>Parcelamento — {{ order.order_name }}<input type="number" min="1" max="360" step="1" [(ngModel)]="clientInstallments[order.order_id]" [disabled]="loading"></label><button (click)="saveClientInstallments(order)" [disabled]="loading">Atualizar parcelamento</button></div>
+    <div class="fields schedule-panel">
+      <label>Data início parcelamento<input type="date" [(ngModel)]="customer.installment_start_date" (ngModelChange)="customer.fixed_due_day = $event ? customer.fixed_due_day : false" [disabled]="loading"></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="customer.fixed_due_day" [disabled]="loading || !customer.installment_start_date">Vencimento dia fixo</label>
+    </div>
+    <p>Esta é a data individual do cliente. Em branco, os pedidos usam o padrão do grupo. Sem dia fixo, os vencimentos têm intervalo de 30 dias; com dia fixo, seguem o mesmo dia de cada mês.</p>
+    <p *ngIf="customer.installment_start_date">Prévia (3 parcelas): {{ datePreview(customer.installment_start_date,!!customer.fixed_due_day) || 'Data inválida' }}</p>
+    <div class="client-receipt-settings" *ngFor="let order of customerOrders">
+      <div class="inline"><label>Parcelamento — {{ order.order_name }}<input type="number" min="1" max="360" step="1" [(ngModel)]="clientInstallments[order.order_id]" [disabled]="loading"></label><button (click)="saveClientInstallments(order)" [disabled]="loading">Atualizar parcelamento</button></div>
+      <p>{{ scheduleDescription(order) }} <button *ngIf="order.schedule_source === 'client_order'" (click)="useInheritedDates(order)" [disabled]="loading">Usar data do cliente/padrão</button></p>
+    </div>
     <button class="primary" (click)="saveCustomer()" [disabled]="loading">Salvar cliente</button>
-    <h3>Pedidos do cliente</h3><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Conferência</th><th>Preço de custo</th><th>Valor de venda</th></tr></thead><tbody><tr *ngFor="let item of clientItems"><td>{{ item.order_name }}</td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td><td>{{ item.bipado ? "Bipado" : "Não bipado" }}<small *ngIf="item.bipado_at">{{ item.bipado_at | date:"dd/MM/yyyy HH:mm:ss" }}</small><button *ngIf="item.bipado" (click)="uncheck(item)" [disabled]="loading">Desfazer conferência</button></td><td>{{ (item.cost_price_cents || 0) / 100 | currency:'BRL' }}<small>{{ item.price_source === 'danfe_xml' ? 'DANFE-XML' : item.price_source === 'csv' ? 'CSV' : 'Sem custo informado' }}</small></td><td>{{ (item.sale_price_cents || 0) / 100 | currency:'BRL' }}<small>Spread {{ item.spread_percent || 0 | number:'1.0-2' }}%</small></td></tr></tbody></table></div><button *ngIf="clientNext" (click)="loadClientOrders(true)" [disabled]="loading">Carregar mais pedidos</button>
+    <h3>Pedidos do cliente — {{ customer.name }}</h3>
+    <form class="item-filters" (ngSubmit)="applyClientFilters()">
+      <div class="fields">
+        <label>Pedido<select name="clientOrder" [(ngModel)]="clientFilters['order_id']" [disabled]="loading || !!pricingDraftCount"><option value="">Todos os pedidos</option><option *ngFor="let order of customerOrders" [value]="order.order_id">{{ order.order_name }}</option></select></label>
+        <label>Roupa<input name="clientCode" [(ngModel)]="clientFilters['code']" maxlength="200" [disabled]="loading || !!pricingDraftCount"></label>
+        <label>Cor<input name="clientColor" [(ngModel)]="clientFilters['color']" maxlength="200" [disabled]="loading || !!pricingDraftCount"></label>
+        <label>Tamanho<input name="clientSize" [(ngModel)]="clientFilters['size']" maxlength="32" [disabled]="loading || !!pricingDraftCount"></label>
+        <label>Conferência<select name="clientChecked" [(ngModel)]="clientFilters['checked']" [disabled]="loading || !!pricingDraftCount"><option value="">Todos</option><option value="true">Bipados</option><option value="false">Não bipados</option></select></label>
+        <label>Valor planilha<select name="clientCSV" [(ngModel)]="clientFilters['use_csv_price']" [disabled]="loading || !!pricingDraftCount"><option value="">Todos</option><option value="true">Selecionados</option><option value="false">Não selecionados</option></select></label>
+      </div>
+      <div class="inline"><button type="submit" class="primary" [disabled]="loading || !!pricingDraftCount">Filtrar</button><button type="button" (click)="clearClientFilters()" [disabled]="loading || !!pricingDraftCount">Limpar filtros</button></div>
+      <p class="filter-hint">Os filtros e a opção de marcar todos consideram todas as páginas. A exportação padrão inclui todos os pedidos do cliente; escolha um pedido para exportar somente ele.</p>
+    </form>
+    <div class="pricing-actions inline">
+      <button class="primary" (click)="savePricing()" [disabled]="loading || !pricingDraftCount">Salvar alterações ({{ pricingDraftCount }})</button>
+      <button (click)="discardPricing()" [disabled]="loading || !pricingDraftCount">Descartar alterações</button>
+      <span role="status" *ngIf="pricingDraftCount">Prévia de venda. Salve para aplicar na impressão e exportação.</span>
+    </div>
+    <p>Marque <strong>Valor planilha</strong> para usar o valor do CSV como base de venda. O spread continua sendo aplicado. Um valor CSV vazio vale R$ 0,00.</p>
+    <div class="inline export-selection-actions">
+      <p role="status">{{ exportSelectionCount }} item(ns) selecionados para exportação<span *ngIf="exportSelectionHiddenCount"> · {{ exportSelectionHiddenCount }} fora da lista carregada</span>.</p>
+      <button (click)="clearExportSelection()" [disabled]="loading || !exportSelectionCount">Limpar seleção</button>
+    </div>
+    <p class="filter-hint">A primeira coluna seleciona unidades para exportar. A seleção é mantida ao filtrar ou carregar mais páginas; o checkbox do cabeçalho abrange todos os itens dos filtros.</p>
+    <div class="table-wrap"><table class="client-orders-table">
+      <thead><tr><th><label class="checkbox-label"><input type="checkbox" aria-label="Selecionar para exportação todos os itens dos filtros, incluindo todas as páginas" [checked]="exportAllSelected" [indeterminate]="exportSelectionIndeterminate" (change)="toggleAllExportItems($any($event.target).checked)" [disabled]="loading">Selecionar</label></th><th>Pedido</th><th>Roupa</th><th>Cor</th><th>Tamanho</th><th>Conferência</th><th>Preço de custo</th><th>Valor do CSV</th><th><label class="checkbox-label"><input type="checkbox" aria-label="Usar valor planilha em todos os itens dos filtros, incluindo todas as páginas" [checked]="pricingAllChecked" [indeterminate]="pricingIndeterminate" (change)="toggleAllPricing($any($event.target).checked)" [disabled]="loading">Valor planilha</label><small>Todos dos filtros</small></th><th>Spread</th><th>Valor de venda</th></tr></thead>
+      <tbody><tr *ngFor="let item of clientItems" [class.pricing-pending]="pricingChoice(item) !== !!item.use_csv_price" [class.export-selected]="isExportSelected(item)">
+        <td><input type="checkbox" [attr.aria-label]="'Selecionar para exportação: ' + item.code + ' ' + item.color + ' ' + item.size" [checked]="isExportSelected(item)" (change)="toggleExportItem(item, $any($event.target).checked)" [disabled]="loading"></td>
+        <td>{{ item.order_name }}</td><td>{{ item.code }}</td><td>{{ item.color }}</td><td>{{ item.size }}</td>
+        <td>{{ item.bipado ? 'Bipado' : 'Não bipado' }}<small *ngIf="item.bipado_at">{{ item.bipado_at | date:'dd/MM/yyyy HH:mm:ss' }}</small><button *ngIf="item.bipado" (click)="uncheck(item)" [disabled]="loading || !!pricingDraftCount">Desfazer conferência</button></td>
+        <td>{{ (item.cost_price_cents || 0) / 100 | currency:'BRL' }}<small>{{ item.price_source === 'danfe_xml' ? 'DANFE-XML' : item.price_source === 'csv' ? 'CSV' : 'Sem custo informado' }}</small></td>
+        <td>{{ (item.value_cents || 0) / 100 | currency:'BRL' }}</td>
+        <td><input type="checkbox" [attr.aria-label]="'Usar valor planilha: ' + item.code + ' ' + item.color + ' ' + item.size" [checked]="pricingChoice(item)" (change)="togglePricing(item, $any($event.target).checked)" [disabled]="loading || !!item.reservation_id"><small *ngIf="item.reservation_id">Impressão pendente</small></td>
+        <td>{{ item.spread_percent || 0 | number:'1.0-2' }}%</td>
+        <td>{{ previewSale(item) / 100 | currency:'BRL' }}<small>Base: {{ pricingChoice(item) ? 'planilha' : 'custo' }}</small></td>
+      </tr><tr *ngIf="!clientItems.length && !loading"><td colspan="11">Nenhum item encontrado{{ clientNext ? ' neste trecho. Carregue mais para continuar a consulta' : '' }}.</td></tr></tbody>
+      <tfoot *ngIf="clientItems.length"><tr><td colspan="10">Subtotal dos {{ clientItems.length }} itens carregados{{ pricingDraftCount ? ' (prévia)' : '' }}</td><td>{{ clientLoadedTotal / 100 | currency:'BRL' }}</td></tr></tfoot>
+    </table></div>
+    <button *ngIf="clientNext" (click)="loadClientOrders(true)" [disabled]="loading || !!pricingDraftCount">Carregar mais pedidos</button>
+    <div class="export-controls fields">
+      <label>Exportar<select [(ngModel)]="exportScope" [disabled]="loading || !!pricingDraftCount"><option value="all">Pedido completo (padrão)</option><option value="filtered">Itens dos filtros ativos</option><option value="selected">Itens selecionados do pedido</option></select></label>
+      <label>Formato<select [(ngModel)]="exportFormat" [disabled]="loading"><option value="pdf">PDF — modelo do pedido completo</option><option value="xls">Excel (.xls)</option><option value="csv">CSV</option></select></label>
+      <label>Modelo do PDF<select aria-label="Modelo do PDF" [(ngModel)]="exportPdfLayout" [disabled]="loading || exportFormat !== 'pdf'"><option value="normal">Normal</option><option value="a4">A4</option></select></label>
+      <button (click)="exportClientOrder()" [disabled]="loading || !!pricingDraftCount || (exportScope === 'selected' && !exportSelectionCount)">Exportar pedido</button>
+    </div>
   </div>
 </section>

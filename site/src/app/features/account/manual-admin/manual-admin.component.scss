@@ -15,4 +15,24 @@ small { display: block; overflow-wrap: anywhere; } pre { white-space: pre-wrap; 
 .error { color: #8e2017; background: #ffebe8; padding: .8rem; } .message { color: #225a36; background: #edf8ee; padding: .8rem; }
 .check { flex-direction: row; align-items: center; margin: .8rem 0; } .check input { width: auto; min-height: auto; }
 .result { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; border-top: 1px solid #ddd; padding: .7rem 0; }
+.item-filter-panel { border: 1px solid #e1e5e8; border-radius: 6px; background: #faf9fc; padding: 1rem; margin: 1.2rem 0; }
+.item-filter-panel h3 { margin: 0 0 1rem; }
+.filter-hint { color: #546e7a; font-size: .9rem; margin-bottom: 0; }
+.price-range { border: 0; padding: 0; margin: 0; min-width: 0; }
+.price-range legend { font-size: .95rem; margin-bottom: .4rem; }
+.price-range > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+.price-range label { font-size: .8rem; }
+.item-actions { min-width: 150px; max-width: 220px; }
 @media (max-width: 600px) { .panel { padding: .8rem; } .fields, .filters { grid-template-columns: 1fr; } }
+.checkbox-label { display: flex; flex-direction: row; align-items: center; gap: .5rem; white-space: nowrap; }
+.checkbox-label input, .client-orders-table input[type='checkbox'] { width: 1.15rem; height: 1.15rem; min-height: 0; accent-color: #287b80; cursor: pointer; }
+.pricing-pending { background: #fff8e5; }
+.pricing-actions { margin: 1rem 0; }
+.export-controls { margin-top: 1.5rem; align-items: end; }
+.client-orders-table tfoot { font-weight: 600; background: #f2f6f6; }
+.client-name { text-align: left; }
+.schedule-panel { margin-top: 1rem; }
+.client-receipt-settings { border-top: 1px solid #e1e5e8; margin-top: 1rem; padding-top: .6rem; }
+.export-selection-actions { align-items: center; margin: 1rem 0 .3rem; }
+.export-selection-actions p { margin: 0; }
+.client-orders-table tr.export-selected td:first-child { background: #eee9f6; box-shadow: inset 3px 0 #674191; }

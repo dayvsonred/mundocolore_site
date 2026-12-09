@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 from src.domain.exceptions import ValidationError
 
@@ -60,6 +60,24 @@ class OnlineDocument:
                 provided_total = self.data.get('total_sale_price_cents')
                 if provided_total is not None and (type(provided_total) is not int or provided_total != total):
                     errors['total_sale_price_cents'] = 'Total do pedido divergente. Busque o pedido novamente no Mundo Colore.'
+                schedule = self.data.get('installment_schedule')
+                if schedule is not None:
+                    count = self.data.get('installments', 3)
+                    if not isinstance(schedule, list) or len(schedule) != count:
+                        errors['installment_schedule'] = 'Cronograma de parcelas inválido. Atualize os valores do pedido.'
+                    else:
+                        for index, payment in enumerate(schedule):
+                            if not isinstance(payment, dict):
+                                errors['installment_schedule'] = 'Parcela inválida.'; continue
+                            amount = payment.get('amount_cents'); due = payment.get('due_date', '')
+                            expected = total // count + (index < total % count) if type(count) is int and count > 0 else -1
+                            if type(amount) is not int or amount != expected or type(payment.get('number')) is not int or payment['number'] != index + 1:
+                                errors['installment_schedule'] = 'Valores das parcelas divergentes. Atualize os valores do pedido.'
+                            try:
+                                if not isinstance(due, str): raise ValueError()
+                                if due and (not isinstance(due, str) or len(due) != 10 or date.fromisoformat(due).isoformat() != due): raise ValueError()
+                                if due is None: raise ValueError()
+                            except (ValueError, TypeError): errors['installment_schedule'] = 'Vencimento de parcela inválido.'
         if errors: raise ValidationError(errors)
 
     def to_dict(self): return {'_online_document': self.data}

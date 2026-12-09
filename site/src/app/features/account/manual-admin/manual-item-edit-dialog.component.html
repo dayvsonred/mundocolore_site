@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>Editar item do pedido</h2>
+<mat-dialog-content>
+  <p><strong>{{ data.item.client_name }}</strong> · {{ data.order.name }}</p>
+  <p class="hint">A alteração vale somente para esta unidade. O vínculo com a DANFE e os preços serão reavaliados antes de salvar.</p>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <form id="manual-item-edit" (ngSubmit)="submit(!!preview)" #editForm="ngForm">
+    <fieldset [disabled]="busy || conflict">
+      <div class="fields">
+        <label>Roupa<input name="code" [(ngModel)]="form.code" (ngModelChange)="changed()" required maxlength="200" cdkFocusInitial></label>
+        <label>Cor<input name="color" [(ngModel)]="form.color" (ngModelChange)="changed()" required maxlength="200"></label>
+        <label>Tamanho<input name="size" [(ngModel)]="form.size" (ngModelChange)="changed()" required maxlength="200"></label>
+      </div>
+      <label>Motivo da correção<input name="reason" [(ngModel)]="form.reason" (ngModelChange)="changed()" required maxlength="200" placeholder="Descreva o que está corrigindo"></label>
+    </fieldset>
+  </form>
+  <section *ngIf="preview?.before as before" class="preview" aria-label="Conferir alteração" aria-live="polite">
+    <h3>Confira antes de confirmar</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead>
+      <tbody>
+        <tr><th>Roupa</th><td>{{ before.code }}</td><td>{{ preview!.item.code }}</td></tr>
+        <tr><th>Cor</th><td>{{ before.color }}</td><td>{{ preview!.item.color }}</td></tr>
+        <tr><th>Tamanho</th><td>{{ before.size }}</td><td>{{ preview!.item.size }}</td></tr>
+        <tr><th>Preço de custo</th><td>{{ (before.cost_price_cents || 0) / 100 | currency:'BRL' }}</td><td>{{ (preview!.item.cost_price_cents || 0) / 100 | currency:'BRL' }}</td></tr>
+        <tr><th>Valor de venda</th><td>{{ (before.sale_price_cents || 0) / 100 | currency:'BRL' }}</td><td>{{ (preview!.item.sale_price_cents || 0) / 100 | currency:'BRL' }}</td></tr>
+        <tr><th>DANFE</th><td><span *ngFor="let note of before.invoices">{{ note['invoice_key'] }} · {{ note.cEAN || note.cProd }}<br></span><span *ngIf="!before.invoices?.length">Pendente de vínculo</span></td><td><span *ngFor="let note of preview!.item.invoices">{{ note['invoice_key'] }} · {{ note.cEAN || note.cProd }}<br></span><span *ngIf="!preview!.item.invoices?.length">Pendente de vínculo</span></td></tr>
+      </tbody>
+    </table></div>
+    <p *ngIf="!preview!.item.invoices?.length" class="hint">A nova combinação não tem DANFE vinculada. O custo seguirá a regra do valor original do CSV.</p>
+    <p class="hint">Após salvar, faça uma nova busca no aplicativo de etiquetas antes de imprimir este pedido.</p>
+  </section>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <span *ngIf="busy" role="status">{{ preview ? 'Salvando…' : 'Conferindo…' }}</span>
+  <button type="button" (click)="close()" [disabled]="busy">{{ conflict ? 'Fechar e atualizar pedido' : 'Cancelar' }}</button>
+  <button type="submit" form="manual-item-edit" class="primary" [disabled]="busy || conflict || !valid || editForm.invalid">{{ preview ? 'Confirmar alteração' : 'Conferir alteração' }}</button>
+</mat-dialog-actions>

@@ -19,6 +19,7 @@ import { AdminOrderPaymentsComponent } from './admin-order-payments/admin-order-
 import { AdminAnalyticsComponent } from './admin-analytics/admin-analytics.component';
 import { AdminEmailsComponent } from './admin-emails/admin-emails.component';
 import { ManualAdminComponent } from './manual-admin/manual-admin.component';
+import { ManualItemEditDialogComponent } from './manual-admin/manual-item-edit-dialog.component';
 import { PrintingAdminComponent } from './printing-admin/printing-admin.component';
 
 @NgModule({
@@ -44,6 +45,7 @@ import { PrintingAdminComponent } from './printing-admin/printing-admin.componen
     AdminAnalyticsComponent,
     AdminEmailsComponent,
     ManualAdminComponent,
+    ManualItemEditDialogComponent,
     PrintingAdminComponent
   ],
   exports: [AccountPageComponent]

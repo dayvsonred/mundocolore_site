@@ -18,4 +18,18 @@ describe('ManualOrdersService', () => {
     expect(req.request.params.get('cursor')).toBe('page2');
     req.flush({ items: [], next_cursor: '' }); http.verify();
   });
+  it('loads every filtered page for bulk selection even when a page has no matches', () => {
+    TestBed.configureTestingModule({ imports: [HttpClientTestingModule], providers: [
+      { provide: AuthenticationService, useValue: { getToken: () => 'admin-token' } }
+    ] });
+    const service = TestBed.inject(ManualOrdersService), http = TestBed.inject(HttpTestingController);
+    let result: any[] = [];
+    service.allClientItems('c1', { checked: 'true' }).subscribe(items => result = items);
+    const first = http.expectOne(r => !r.params.has('cursor'));
+    expect(first.request.params.get('checked')).toBe('true');
+    first.flush({ items: [{ id: '1' }], next_cursor: 'two' });
+    http.expectOne(r => r.params.get('cursor') === 'two').flush({ items: [], next_cursor: 'three' });
+    http.expectOne(r => r.params.get('cursor') === 'three').flush({ items: [{ id: '2' }], next_cursor: '' });
+    expect(result.map(item => item.id)).toEqual(['1', '2']); http.verify();
+  });
 });

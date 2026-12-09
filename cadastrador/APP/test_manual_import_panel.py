@@ -77,6 +77,8 @@ class ManualImportPanelTest(unittest.TestCase):
         self.assertEqual(d.table.item(0, 4).text(), "U")
         self.assertEqual(d.table.item(0, 5).text(), "0")
         self.assertIn("tamanho único", d.details.toPlainText())
+        self.assertIn("Valor CSV vazio: 0", d.details.toPlainText())
+        self.assertIn("Valor planilha", d.details.toPlainText())
 
     def test_xml_preview_and_context_changes(self):
         d = self.dialog("xml", lambda path, **kwargs: {"items": [], "next_cursor": ""})

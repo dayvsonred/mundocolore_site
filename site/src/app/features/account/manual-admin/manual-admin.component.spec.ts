@@ -1,23 +1,29 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { of, Subject, throwError } from 'rxjs';
 import { ManualAdminComponent } from './manual-admin.component';
 import { ManualOrdersService, ManualRecord } from '../../../core/services/manual-orders.service';
 import { ProductService } from '../../../core/services/product.service';
+import { ManualItemDialogData } from './manual-item-edit-dialog.component';
 
 describe('ManualAdminComponent', () => {
   let component: ManualAdminComponent;
   let fixture: ComponentFixture<ManualAdminComponent>;
   let api: jasmine.SpyObj<ManualOrdersService>;
+  let dialog: jasmine.SpyObj<MatDialog>;
   beforeEach(async () => {
-    api = jasmine.createSpyObj<ManualOrdersService>('ManualOrdersService', ['request']);
+    api = jasmine.createSpyObj<ManualOrdersService>('ManualOrdersService', ['request', 'allClientItems']);
     api.request.and.returnValue(of({ items: [], next_cursor: '' }));
+    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
     await TestBed.configureTestingModule({
       declarations: [ManualAdminComponent], imports: [CommonModule, FormsModule],
       providers: [
         { provide: ManualOrdersService, useValue: api },
+        { provide: MatDialog, useValue: dialog },
         { provide: ActivatedRoute, useValue: { data: of({ view: 'customers-manual' }) } },
         { provide: ProductService, useValue: { getBrands: () => of([]), getCollections: () => of([]) } }
       ]
@@ -61,7 +67,7 @@ describe('ManualAdminComponent', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Preço de custo'); expect(text).toContain('Valor de venda');
     expect(text).toContain('84.90'); expect(text).toContain('110.37');
-    expect(text).toContain('DANFE-XML'); expect(text).not.toContain('999.00');
+    expect(text).toContain('DANFE-XML'); expect(text).toContain('999.00'); expect(text).toContain('Valor planilha');
   });
   it('edits the spread of the chosen invoice and preserves other rows', () => {
     component.view = 'danfe';
@@ -165,5 +171,257 @@ describe('ManualAdminComponent', () => {
       component.invoiceInstallments['invoice1'] = value; component.saveInvoiceInstallments(invoice);
     }
     expect(api.request).not.toHaveBeenCalled(); expect(component.error).toContain('inteiro');
+  });
+  it('filters the whole order, resets pagination and keeps the applied filters when loading more', () => {
+    const order = { id: 'o1', name: 'VER5' } as ManualRecord;
+    api.request.and.callFake((method: string, path: string) => of(path.endsWith('/item-options') ? { sizes: ['P', 'M'] } : { record: order, items: [], next_cursor: 'next-page' }) as any);
+    component.openOrder(order);
+    component.itemFilters = { client: 'Maria', code: '47107', color: '106', size: 'P', checked: 'false', invoice_status: 'linked', invoice_q: '7900', cost_min: 0, cost_max: 84.90, sale_min: null, sale_max: null };
+    api.request.calls.reset(); component.applyItemFilters();
+    const filters = { client: 'Maria', code: '47107', color: '106', size: 'P', checked: 'false', invoice_status: 'linked', invoice_q: '7900', cost_min_cents: '0', cost_max_cents: '8490' };
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1', undefined, { ...filters, cursor: '' });
+    // Editing draft controls does not mix new filters into the old cursor.
+    component.itemFilters.client = 'Joana'; component.openOrder(order, true);
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1', undefined, { ...filters, cursor: 'next-page' });
+    expect(component.orderSizes).toEqual(['P', 'M']);
+    component.clearItemFilters(); expect(component.hasItemFilters).toBeFalse();
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1', undefined, { cursor: '' });
+  });
+  it('rejects invalid price ranges before requesting items', () => {
+    component.selectedOrder = { id: 'o1' } as ManualRecord; api.request.calls.reset();
+    for (const value of [-1, 1.234, NaN]) { component.itemFilters.cost_min = value; component.applyItemFilters(); }
+    component.itemFilters.cost_min = 20; component.itemFilters.cost_max = 10; component.applyItemFilters();
+    expect(api.request).not.toHaveBeenCalled(); expect(component.error).toContain('mínimo');
+  });
+  it('ignores late order responses after switching or closing the order', () => {
+    const first = new Subject<any>(), second = new Subject<any>();
+    const o1 = { id: 'o1', name: 'Primeiro' } as ManualRecord, o2 = { id: 'o2', name: 'Segundo' } as ManualRecord;
+    api.request.and.callFake((method: string, path: string) => path.endsWith('/item-options') ? of({ sizes: [] }) as any : path.endsWith('/o1') ? first : second);
+    component.openOrder(o1); component.itemFilters.client = 'Maria'; component.openOrder(o2);
+    second.next({ record: o2, items: [{ id: 'item2' }], next_cursor: '' });
+    first.next({ record: o1, items: [{ id: 'item1' }], next_cursor: 'old' });
+    first.error({ error: { message: 'Erro da consulta antiga' } });
+    expect(component.selectedOrder?.id).toBe('o2'); expect(component.detailItems[0].id).toBe('item2');
+    expect(component.error).toBe('');
+    expect(component.itemFilters.client).toBe('');
+    component.closeOrder(); second.next({ record: o2, items: [], next_cursor: '' });
+    expect(component.selectedOrder).toBeUndefined();
+    first.complete(); second.complete();
+  });
+  it('edits a copy of one item, preserves filters and refreshes after saving', () => {
+    const order = { id: 'o1', name: 'Pedido' } as ManualRecord;
+    const item = { id: 'i1', order_id: 'o1', client_id: 'c1', code: '47107', color: '106', size: 'P' } as ManualRecord;
+    api.request.and.callFake((method: string, path: string) => of(path.endsWith('/item-options') ? { sizes: ['P'] } : { record: order, items: [item], next_cursor: '' }) as any);
+    component.openOrder(order); component.itemFilters.code = '47107'; component.applyItemFilters();
+    dialog.open.and.returnValue({ afterClosed: () => of({ saved: true }) } as any);
+    api.request.calls.reset(); component.editItem(item);
+    const data = dialog.open.calls.mostRecent().args[1]!.data as ManualItemDialogData;
+    expect(data.item).not.toBe(item); expect(data.item.id).toBe('i1');
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1', undefined, { code: '47107', cursor: '' });
+    expect(component.message).toContain('Item atualizado');
+    dialog.open.calls.reset(); component.editItem({ ...item, bipado: true });
+    component.editItem({ ...item, reservation_id: 'active' }); expect(dialog.open).not.toHaveBeenCalled();
+  });
+  it('shows an empty state and edit actions in the opened order only', () => {
+    component.selectedOrder = { id: 'o1', name: 'VER5' } as ManualRecord;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('form[aria-label="Filtrar itens do pedido"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Este pedido ainda não tem itens.');
+    component.detailItems = [{ client_name: 'Maria', code: '47107', color: '106', size: 'P' } as ManualRecord]; fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Editar item');
+  });
+  it('previews the CSV base including zero without changing the original cost', () => {
+    const item = { id: 'i1', order_id: 'o1', value_cents: 8000, cost_price_cents: 10000, spread_percent: 30 } as ManualRecord;
+    expect(component.previewSale(item)).toBe(13000);
+    component.togglePricing(item, true);
+    expect(component.previewSale(item)).toBe(10400); expect(component.pricingDraftCount).toBe(1);
+    expect(item.cost_price_cents).toBe(10000);
+    item.value_cents = 0; expect(component.previewSale(item)).toBe(0);
+    component.togglePricing(item, false); expect(component.pricingDraftCount).toBe(0);
+    expect(component.previewSale(item)).toBe(13000);
+  });
+  it('marks all filtered units including unloaded pages and saves versioned batches', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    const items = Array.from({ length: 101 }, (_, index) => ({ id: `i${index}`, order_id: 'o1', revision: index, use_csv_price: false } as ManualRecord));
+    component.clientItems = items.slice(0, 2);
+    api.allClientItems.and.returnValue(of(items));
+    component.toggleAllPricing(true);
+    expect(component.pricingDraftCount).toBe(101); expect(component.bulkPricingChoice).toBeTrue();
+    api.request.calls.reset();
+    api.request.and.callFake((method: string, path: string, body?: any) => of(method === 'PATCH'
+      ? { items: body.items.map((item: any) => ({ ...item, order_id: 'o1', revision: item.expected_revision + 1 })) }
+      : { items: [], next_cursor: '' }) as any);
+    component.savePricing();
+    const calls = api.request.calls.allArgs().filter(args => args[0] === 'PATCH');
+    expect(calls.length).toBe(2); expect(calls[0][1]).toBe('/orders-manual/o1/clients/c1/pricing');
+    expect((calls[0][2] as any).items.length).toBe(90); expect((calls[1][2] as any).items.length).toBe(11);
+    expect((calls[1][2] as any).items[0]).toEqual({ id: 'i90', expected_revision: 90, use_csv_price: true });
+    expect(component.pricingDraftCount).toBe(0);
+  });
+  it('retains only unsaved choices and reports partial failure when a later batch conflicts', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    const items = Array.from({ length: 91 }, (_, index) => ({ id: `i${index}`, order_id: 'o1' } as ManualRecord));
+    items.forEach(item => component.togglePricing(item, true));
+    let batches = 0;
+    api.request.and.callFake(() => (++batches === 1 ? of({ items: [] }) : throwError(() => ({ error: { message: 'item alterado' } }))) as any);
+    component.savePricing();
+    expect(component.pricingDraftCount).toBe(1); expect(component.message).toContain('90 item(ns) salvos');
+    expect(component.error).toBe('item alterado'); expect(component.loading).toBeFalse();
+  });
+  it('sends client filters to the API and prevents losing unsaved choices', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    component.clientFilters = { order_id: 'o1', checked: 'true', use_csv_price: 'true', code: ' 47107 ' };
+    api.request.calls.reset(); component.applyClientFilters();
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/clients/c1/orders', undefined,
+      { order_id: 'o1', checked: 'true', use_csv_price: 'true', code: '47107', cursor: '' });
+    api.request.calls.reset(); component.togglePricing({ id: 'i1', order_id: 'o1' } as ManualRecord, true);
+    component.applyClientFilters(); component.exportClientOrder();
+    expect(api.request).not.toHaveBeenCalled(); expect(component.error).toContain('Salve ou descarte');
+  });
+  it('ignores late responses when switching or closing a customer', () => {
+    const old = new Subject<any>();
+    api.request.and.callFake((method: string, path: string) => path === '/customers-manual/old'
+      ? old : of(path === '/customers-manual/new' ? { id: 'new', name: 'Novo' } : { items: [], orders: [], next_cursor: '' }) as any);
+    component.openCustomer('old'); component.openCustomer('new');
+    old.next({ id: 'old', name: 'Antigo' });
+    expect(component.customer?.id).toBe('new');
+    component.closeCustomer(); old.next({ id: 'old' }); old.complete();
+    expect(component.customer).toBeUndefined();
+  });
+  it('exports all complete customer orders by default without requiring Filtrar', fakeAsync(() => {
+    component.customer = { id: 'c1', name: 'MARIA' } as ManualRecord;
+    component.exportFormat = 'csv';
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:test'); spyOn(URL, 'revokeObjectURL');
+    const download = spyOn(HTMLAnchorElement.prototype, 'click');
+    api.request.calls.reset();
+    api.request.and.callFake((method: string, path: string) => of(path.endsWith('/order-options')
+      ? { orders: [{ order_id: 'o1' }, { order_id: 'o2' }] }
+      : { customer_name: 'MARIA', neighborhood: 'Centro', order_name: path.includes('/o1/') ? 'VERÃO' : 'INVERNO',
+          order_id: path.includes('/o1/') ? 'o1' : 'o2', items: [{ code: '001', sale_price_cents: 1000 }],
+          installments: 3, total_sale_price_cents: 1000, created_at: '2026-12-09T12:00:00Z' }) as any);
+    component.exportClientOrder(); flushMicrotasks(); tick(1000);
+    expect(download).toHaveBeenCalledTimes(1); expect(component.error).toBe('');
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1/clients/c1/document', undefined, {});
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o2/clients/c1/document', undefined, {});
+  }));
+  it('exports a chosen complete order without requiring filters to be applied', fakeAsync(() => {
+    component.customer = { id: 'c1' } as ManualRecord; component.clientFilters['order_id'] = 'o2'; component.exportFormat = 'csv';
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:test'); spyOn(URL, 'revokeObjectURL'); spyOn(HTMLAnchorElement.prototype, 'click');
+    api.request.calls.reset(); api.request.and.returnValue(of({ customer_name: 'MARIA', neighborhood: '', order_name: 'PEDIDO', order_id: 'o2',
+      items: [{ code: '001', sale_price_cents: 100 }], installments: 3, total_sale_price_cents: 100, created_at: '2026-12-09T12:00:00Z' }));
+    component.exportClientOrder(); flushMicrotasks(); tick(1000);
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o2/clients/c1/document', undefined, {});
+    expect(component.error).toBe('');
+  }));
+  it('keeps customer list filters through pagination and clears them explicitly', () => {
+    component.filters = { name: ' José ', phone: '(11) 9999', city: 'São Paulo', neighborhood: 'Centro', state: 'SP', status: 'complete' };
+    api.request.calls.reset(); component.load(); component.next = 'next'; component.filters['name'] = 'Outro'; component.load(true);
+    expect(api.request).toHaveBeenCalledWith('GET', '/customers-manual', undefined, { name: 'José', phone: '(11) 9999', city: 'São Paulo', neighborhood: 'Centro', state: 'SP', status: 'complete', cursor: 'next' });
+    component.clearListFilters();
+    expect(component.filters['q']).toBe(''); expect(component.filters['name']).toBeUndefined();
+  });
+  it('selects a row through the first column without changing price or checking state', () => {
+    const item = { id: 'i1', order_id: 'o1', client_id: 'c1', code: '001', color: '106', size: 'P', bipado: true, use_csv_price: false, sale_price_cents: 1300 } as ManualRecord;
+    component.customer = { id: 'c1', name: 'MARIA' } as ManualRecord; component.clientItems = [item]; fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector('.client-orders-table tbody tr td:first-child input') as HTMLInputElement;
+    checkbox.click(); fixture.detectChanges();
+    expect(component.exportSelectionCount).toBe(1); expect(component.isExportSelected(item)).toBeTrue();
+    expect(component.pricingDraftCount).toBe(0); expect(item.use_csv_price).toBeFalse(); expect(item.bipado).toBeTrue();
+    expect(item.sale_price_cents).toBe(1300);
+  });
+  it('retains distinct repeated units across filters and pagination and clears on customer change', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    const first = { id: 'i1', order_id: 'o1', code: '001' } as ManualRecord;
+    const second = { ...first, id: 'i2' } as ManualRecord;
+    component.toggleExportItem(first, true); component.toggleExportItem(second, true);
+    api.request.and.returnValue(of({ items: [], next_cursor: 'next' }));
+    component.clientFilters['code'] = 'other'; component.applyClientFilters();
+    expect(component.exportSelectionCount).toBe(2); expect(component.exportSelectionHiddenCount).toBe(2);
+    api.request.and.returnValue(of({ items: [second], next_cursor: '' })); component.loadClientOrders(true);
+    expect(component.isExportSelected(second)).toBeTrue(); expect(component.exportSelectionHiddenCount).toBe(1);
+    component.openCustomer(); expect(component.exportSelectionCount).toBe(0);
+    component.toggleExportItem(first, true); component.closeCustomer(); expect(component.exportSelectionCount).toBe(0);
+  });
+  it('marks all filtered pages for export without touching selections outside those filters', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    const outside = { id: 'outside', order_id: 'o2' } as ManualRecord;
+    const items = Array.from({ length: 101 }, (_, index) => ({ id: `i${index}`, order_id: 'o1' } as ManualRecord));
+    component.clientItems = items.slice(0, 2); component.toggleExportItem(outside, true);
+    api.allClientItems.and.returnValue(of(items)); component.toggleAllExportItems(true);
+    expect(component.exportSelectionCount).toBe(102); expect(component.exportAllSelected).toBeTrue();
+    expect(component.exportSelectionHiddenCount).toBe(100); expect(component.pricingDraftCount).toBe(0);
+    component.toggleAllExportItems(false); expect(component.exportSelectionCount).toBe(1); expect(component.isExportSelected(outside)).toBeTrue();
+    component.clearExportSelection(); expect(component.exportSelectionCount).toBe(0);
+  });
+  it('does not export the full order when the selected scope is empty', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportScope = 'selected';
+    api.request.calls.reset(); component.exportClientOrder();
+    expect(api.request).not.toHaveBeenCalled(); expect(component.error).toContain('primeira coluna');
+  });
+  it('posts only the selected unit identities grouped by order, including hidden selections', fakeAsync(() => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportScope = 'selected'; component.exportFormat = 'csv';
+    const first = { id: 'i1', order_id: 'o1', code: '001' } as ManualRecord;
+    const second = { id: 'i2', order_id: 'o2', code: '001' } as ManualRecord;
+    component.toggleExportItem(first, true); component.toggleExportItem(second, true);
+    component.clientFilters['order_id'] = 'different-order'; component.clientItems = [];
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:test'); spyOn(URL, 'revokeObjectURL');
+    const download = spyOn(HTMLAnchorElement.prototype, 'click');
+    api.request.calls.reset(); api.request.and.callFake((method: string, path: string) => of({ customer_name: 'MARIA', neighborhood: '', order_name: path, order_id: path,
+      items: [{ id: path, code: '001', sale_price_cents: 100 }], installments: 3, total_sale_price_cents: 100,
+      created_at: '2026-12-09T12:00:00Z', export_scope: 'selected' }) as any);
+    component.exportClientOrder(); flushMicrotasks(); tick(1000);
+    expect(api.request.calls.count()).toBe(2);
+    expect(api.request).toHaveBeenCalledWith('POST', '/orders-manual/o1/clients/c1/document', { item_ids: ['i1'] });
+    expect(api.request).toHaveBeenCalledWith('POST', '/orders-manual/o2/clients/c1/document', { item_ids: ['i2'] });
+    expect(download).toHaveBeenCalledTimes(1); expect(component.exportSelectionCount).toBe(2);
+    expect(component.error).toBe('');
+  }));
+  it('offers Normal and A4 models and enables the model choice only for PDF', async () => {
+    component.customer = { id: 'c1' } as ManualRecord; fixture.detectChanges(); await fixture.whenStable();
+    const select = fixture.nativeElement.querySelector('select[aria-label="Modelo do PDF"]') as HTMLSelectElement;
+    expect(component.exportPdfLayout).toBe('normal'); expect(select.disabled).toBeFalse();
+    expect(Array.from(select.options).map(option => option.text)).toEqual(['Normal', 'A4']);
+    component.exportFormat = 'csv'; fixture.detectChanges(); await fixture.whenStable(); expect(select.disabled).toBeTrue();
+  });
+  it('saves the customer date and a boolean fixed-day flag with its revision', () => {
+    component.customer = { id:'c1',name:'MARIA',status:'draft',revision:3,installment_start_date:'2026-11-20',fixed_due_day:true } as ManualRecord;
+    api.request.calls.reset(); api.request.and.returnValue(of(component.customer)); component.saveCustomer();
+    const call = api.request.calls.allArgs().find(args=>args[0]==='PATCH');
+    expect((call![2] as any).installment_start_date).toBe('2026-11-20');
+    expect((call![2] as any).fixed_due_day).toBeTrue(); expect((call![2] as any).expected_revision).toBe(3);
+    expect((call![2] as any).installments).toBeUndefined();
+  });
+  it('rejects invalid dates and fixed-day settings without a date', () => {
+    component.customer = { id:'c1',name:'MARIA',status:'draft',installment_start_date:'2026-02-30' } as ManualRecord;
+    api.request.calls.reset(); component.saveCustomer(); expect(api.request).not.toHaveBeenCalled();
+    component.customer.installment_start_date='';component.customer.fixed_due_day=true;component.saveCustomer();expect(api.request).not.toHaveBeenCalled();
+    expect(component.error).toContain('data');
+  });
+  it('shows the customer fields and the group date editor with an affected-client count', () => {
+    component.openCustomer();fixture.detectChanges();expect(fixture.nativeElement.textContent).toContain('Data início parcelamento');
+    expect(fixture.nativeElement.textContent).toContain('Vencimento dia fixo');
+    const group = {id:'o1',name:'GRUPO VERÃO',brand:'Marca',revision:7} as ManualRecord;
+    api.request.and.returnValue(of({order:group,clients:[{id:'c1',name:'MARIA',revision:0}]}));component.editOrderDates(group);fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('1 cliente(s) neste grupo');
+    expect(component.orderDateStart).toBe('');expect(component.orderDateFixed).toBeFalse();
+  });
+  it('saves a group default then applies versioned batches without changing installment counts', () => {
+    const group = {id:'o1',name:'Grupo',revision:7} as ManualRecord;
+    component.orderDates=group;component.orderDateStart='2026-11-10';component.orderDateFixed=false;component.orderDateApplyAll=true;
+    component.orderDateClients=Array.from({length:91},(_,index)=>({id:`c${index}`,name:'Cliente',revision:index}));
+    api.request.calls.reset();api.request.and.callFake((method:string)=>of(method==='PATCH'?{...group,revision:8,schedule_revision:4}:{updated_count:90}) as any);
+    component.saveOrderDates(); const calls=api.request.calls.allArgs();
+    expect(calls.length).toBe(3);expect(calls[0][0]).toBe('PATCH');
+    expect((calls[0][2] as any).expected_revision).toBe(7);expect((calls[1][2] as any).clients.length).toBe(90);
+    expect((calls[2][2] as any).clients).toEqual([{id:'c90',expected_revision:90}]);
+    expect((calls[1][2] as any).schedule_revision).toBe(4);expect((calls[1][2] as any).installments).toBeUndefined();
+    expect(component.message).toContain('91 cliente(s)');expect(component.orderDates).toBeUndefined();
+  });
+  it('reports a partially applied group without silently repeating previous batches', () => {
+    const group={id:'o1',name:'Grupo',revision:0} as ManualRecord;component.orderDates=group;component.orderDateStart='2026-11-10';component.orderDateApplyAll=true;
+    component.orderDateClients=Array.from({length:91},(_,index)=>({id:`c${index}`,name:'Cliente',revision:0}));
+    let batch=0;api.request.and.callFake((method:string)=>method==='PATCH'?of({...group,schedule_revision:1}) as any:++batch===1?of({updated_count:90}) as any:throwError(()=>({message:'conflito'})));
+    component.saveOrderDates();expect(component.message).toContain('90 cliente(s)');expect(component.error).toBe('conflito');
+    expect(component.orderDates).toBeUndefined();
   });
 });
