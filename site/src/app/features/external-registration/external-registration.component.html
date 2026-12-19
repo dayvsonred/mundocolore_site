@@ -1,0 +1,23 @@
+<section class="registration-page">
+  <header><span class="eyebrow">Mundo Colore</span><h1>Cadastro de cliente</h1><p>Preencha seus dados para nossa equipe conferir e atualizar seu cadastro.</p></header>
+  <div class="success" *ngIf="saved" role="status"><mat-icon>check_circle</mat-icon><h2>Cadastro enviado com sucesso!</h2><p>Obrigado por preencher seus dados. Nossa equipe fará a conferência.</p></div>
+  <form *ngIf="!saved" [formGroup]="form" (ngSubmit)="submit()">
+    <p class="hint">Os campos com * são obrigatórios.</p>
+    <div class="fields">
+      <label *ngFor="let field of fields" [class.wide]="field.key === 'name' || field.key === 'street' || field.key === 'referral_name'">
+        <span>{{ field.label }}{{ field.key === 'name' || field.key === 'phone' ? ' *' : '' }}</span>
+        <ng-container [ngSwitch]="field.key">
+          <input *ngSwitchCase="'phone'" type="tel" [formControlName]="field.key" mask="(00) 0000-0000||(00) 00000-0000" autocomplete="tel" [attr.aria-invalid]="form.controls[field.key].invalid && form.controls[field.key].touched">
+          <input *ngSwitchCase="'cpf'" [formControlName]="field.key" mask="000.000.000-00" inputmode="numeric" autocomplete="off" [attr.aria-invalid]="form.controls[field.key].invalid && form.controls[field.key].touched">
+          <input *ngSwitchCase="'postal_code'" [formControlName]="field.key" mask="00000-000" inputmode="numeric" autocomplete="postal-code" [attr.aria-invalid]="form.controls[field.key].invalid && form.controls[field.key].touched">
+          <select *ngSwitchCase="'state'" [formControlName]="field.key" autocomplete="address-level1"><option value="">Selecione</option><option *ngFor="let state of states" [value]="state">{{ state }}</option></select>
+          <input *ngSwitchDefault [formControlName]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [attr.placeholder]="field.key === 'referral_name' ? 'Nome de quem indicou você' : null" maxlength="200" [attr.aria-invalid]="form.controls[field.key].invalid && form.controls[field.key].touched">
+        </ng-container>
+        <small class="error" *ngIf="form.controls[field.key].invalid && form.controls[field.key].touched">{{ form.controls[field.key].hasError('required') ? 'Preencha este campo.' : 'Confira o valor informado.' }}</small>
+      </label>
+    </div>
+    <div class="bot-field" aria-hidden="true"><label>Website<input name="website" [(ngModel)]="website" [ngModelOptions]="{standalone: true}" tabindex="-1" autocomplete="off"></label></div>
+    <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+    <button mat-raised-button color="primary" type="submit" [disabled]="busy">{{ busy ? 'Salvando…' : 'Salvar cadastro' }}</button>
+  </form>
+</section>

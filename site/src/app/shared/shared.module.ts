@@ -21,6 +21,7 @@ import { HeaderComponent } from './header/header.component';
 import { FooterComponent } from './footer/footer.component';
 import { ProductCardComponent } from './components/product-card/product-card.component';
 import { NavbarComponent } from './components/navbar/navbar.component';
+import { WebSpreadsheetComponent } from './components/web-spreadsheet/web-spreadsheet.component';
 import { UserSidebarComponent } from './components/user-sidebar/user-sidebar.component';
 import { UserLayoutComponent } from './layouts/user-layout/user-layout.component';
 
@@ -47,6 +48,7 @@ const maskConfig: Partial<IConfig> = {
         NgxMaskModule.forRoot(maskConfig),
     ],
     declarations: [
+        WebSpreadsheetComponent,
         ConfirmDialogComponent,
         ContentPlaceholderAnimationComponent,
         LimitToPipe,
@@ -61,6 +63,7 @@ const maskConfig: Partial<IConfig> = {
         UserLayoutComponent,
     ],
     exports: [
+        WebSpreadsheetComponent,
         FormsModule,
         ReactiveFormsModule,
         FlexLayoutModule,

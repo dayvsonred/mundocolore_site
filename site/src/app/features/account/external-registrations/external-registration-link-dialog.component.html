@@ -1,0 +1,31 @@
+<h2 mat-dialog-title>Conferir preenchimento externo</h2>
+<mat-dialog-content>
+  <p *ngIf="busy" role="status">Carregando ou salvando dados…</p><p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <button mat-stroked-button type="button" [disabled]="busy" (click)="refresh()">Atualizar conferência</button>
+  <ng-container *ngIf="submission as received">
+    <h3>Dados recebidos</h3><p>Enviado em {{ received.created_at | date:'dd/MM/yyyy HH:mm':'-0300' }}</p>
+    <dl class="details"><div *ngFor="let field of fields"><dt>{{ field.label }}</dt><dd>{{ received[field.key] || '—' }}</dd></div></dl>
+    <div *ngIf="received.status === 'linked'" class="success" role="status"><strong>Preenchimento vinculado a {{ received.linked_customer_name }}</strong><p>Cliente: {{ received.client_id }}<br>Em {{ received.linked_at | date:'dd/MM/yyyy HH:mm':'-0300' }} · Administrador: {{ received.linked_by }}</p></div>
+    <ng-container *ngIf="received.status === 'pending'">
+      <h3>Escolher cliente manual</h3>
+      <form (ngSubmit)="search()"><fieldset class="filters" [disabled]="busy || searching">
+        <label>Nome<input name="name" [(ngModel)]="filters['name']" maxlength="200"></label><label>Telefone<input name="phone" [(ngModel)]="filters['phone']" maxlength="30"></label><label>CPF<input name="cpf" [(ngModel)]="filters['cpf']" maxlength="14"></label>
+        <label>Cidade<input name="city" [(ngModel)]="filters['city']" maxlength="200"></label><label>UF<input name="state" [(ngModel)]="filters['state']" maxlength="2"></label>
+        <button mat-raised-button color="primary" type="submit">Pesquisar clientes</button>
+      </fieldset></form>
+      <p *ngIf="searching" role="status">Pesquisando clientes…</p><p *ngIf="searchError" class="error" role="alert">{{ searchError }}</p>
+      <div class="table-scroll"><table><thead><tr><th>Nome</th><th>Telefone</th><th>CPF</th><th>Cidade / UF</th><th>Ação</th></tr></thead>
+        <tbody><tr *ngFor="let client of customers" [class.selected]="customer?.id === client.id"><td>{{ client.name }}</td><td>{{ client.phone || '—' }}</td><td>{{ client.cpf || '—' }}</td><td>{{ client.city }} / {{ client.state }}</td><td><button mat-stroked-button type="button" [disabled]="busy" (click)="choose(client)">{{ customer?.id === client.id ? 'Selecionada' : 'Selecionar' }}</button></td></tr></tbody></table></div>
+      <p *ngIf="!searching && !customers.length">Nenhuma cliente encontrada.</p><button mat-stroked-button type="button" *ngIf="next" [disabled]="searching || busy" (click)="search(true)">Carregar mais clientes</button>
+      <section *ngIf="customer as target" class="comparison">
+        <h3>Conferência para {{ target.name }}</h3><p>Os campos vazios da cliente foram marcados para preenchimento. Marque os demais campos que deseja substituir pelos dados recebidos.</p>
+        <div class="table-scroll"><table><thead><tr><th>Campo</th><th>Cadastro atual</th><th>Preenchimento recebido</th><th>Usar recebido</th><th>Valor que será salvo</th></tr></thead>
+          <tbody><tr *ngFor="let field of fields"><th>{{ field.label }}</th><td>{{ target[field.key] || '—' }}</td><td>{{ received[field.key] || '—' }}</td><td><input type="checkbox" [attr.aria-label]="'Usar ' + field.label + ' recebido'" [(ngModel)]="choices[field.key]" [disabled]="busy || !received[field.key]" (ngModelChange)="changed()"></td><td>{{ (choices[field.key] ? received[field.key] : target[field.key]) || '—' }}</td></tr></tbody>
+        </table></div>
+        <p>{{ selectedFields.length }} campo(s) serão incorporados ao cadastro. Pedidos, valores e parcelamentos serão preservados.</p>
+        <label class="review"><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy || stale">Conferi a cliente de destino e os dados que serão salvos.</label>
+      </section>
+    </ng-container>
+  </ng-container>
+</mat-dialog-content>
+<mat-dialog-actions align="end"><button mat-stroked-button type="button" mat-dialog-close [disabled]="busy">Fechar</button><button mat-raised-button color="primary" type="button" *ngIf="submission?.status === 'pending'" [disabled]="busy || stale || !customer || !reviewed" (click)="confirm()">Confirmar vínculo</button></mat-dialog-actions>

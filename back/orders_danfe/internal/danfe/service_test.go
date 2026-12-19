@@ -23,11 +23,48 @@ type memoryStore struct {
 }
 
 func (m *memoryStore) Atomic(ctx context.Context, changes []Change) error {
+	explicit := map[string]bool{}
+	for _, c := range changes {
+		if str(c.Item, "sk") == "META" {
+			explicit[c.Table+"|"+str(c.Item, "pk")] = true
+		}
+	}
+	guards := []Change{}
+	for _, c := range changes {
+		pk := str(c.Item, "pk")
+		k := c.Table + "|" + pk
+		if strings.HasPrefix(pk, "ORDER#") && str(c.Item, "sk") != "META" && !explicit[k] {
+			explicit[k] = true
+			o, _ := m.Get(ctx, c.Table, pk, "META")
+			if o == nil {
+				return ErrConflict
+			}
+			old := revision(o)
+			o["revision"] = old + 1
+			guards = append(guards, Change{Table: c.Table, Item: o, Revision: old, OperationID: c.OperationID})
+		}
+	}
+	changes = append(append([]Change{}, changes...), guards...)
 	for _, c := range changes {
 		old, _ := m.Get(ctx, c.Table, str(c.Item, "pk"), str(c.Item, "sk"))
 		if (c.Create && old != nil) || (!c.Create && (old == nil || revision(old) != c.Revision)) {
 			return ErrConflict
 		}
+		if !c.Create && str(c.Item, "sk") == "META" && (strings.HasPrefix(str(c.Item, "pk"), "ORDER#") || strings.HasPrefix(str(c.Item, "pk"), "CLIENT#")) {
+			if str(old, "merge_operation_id") != c.OperationID || (c.OperationID == "" && str(old, "merged_into") != "") {
+				return ErrConflict
+			}
+		}
+		if strings.HasPrefix(str(c.Item, "pk"), "ORDER#") && str(c.Item, "sk") != "META" {
+			order, _ := m.Get(ctx, c.Table, str(c.Item, "pk"), "META")
+			if str(order, "merge_operation_id") != c.OperationID {
+				return ErrConflict
+			}
+		}
+	}
+	// Match the real transaction: an injected storage failure cannot publish a prefix.
+	if m.failAfter > 0 && m.writes+len(changes) >= m.failAfter {
+		return fmt.Errorf("injected write failure")
 	}
 	for _, c := range changes {
 		if e := m.Put(ctx, c.Table, c.Item, false); e != nil {
@@ -316,6 +353,12 @@ func TestImportLifecycleAndRetry(t *testing.T) {
 	}
 	m.failAfter = 0
 	m.retry = true
+	// A failed cleanup keeps its lease until expiry, as does the import lease.
+	for _, r := range m.data {
+		if r["import_lease_until"] != nil {
+			r["import_lease_until"] = int64(0)
+		}
+	}
 	result, e := s.ImportCSV(ctx, req, "admin")
 	if e != nil {
 		t.Fatal(e)

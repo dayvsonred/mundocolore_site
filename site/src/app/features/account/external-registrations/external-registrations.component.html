@@ -1,0 +1,19 @@
+<section class="external-admin">
+  <header><h1>Preenchimento externo</h1><p>Confira os dados recebidos e escolha a cliente manual que receberá as informações.</p><a [href]="publicUrl" target="_blank" rel="noopener">Abrir formulário público <mat-icon>open_in_new</mat-icon></a><p class="public-url">{{ publicUrl }}</p></header>
+  <form (ngSubmit)="load()"><fieldset class="filters" [disabled]="loading">
+    <label>Nome<input name="name" [(ngModel)]="filters['name']" maxlength="200"></label>
+    <label>Telefone<input name="phone" [(ngModel)]="filters['phone']" maxlength="30"></label>
+    <label>CPF<input name="cpf" [(ngModel)]="filters['cpf']" maxlength="14"></label>
+    <label>Situação<select name="status" [(ngModel)]="filters['status']"><option value="">Todas</option><option value="pending">Pendente</option><option value="linked">Vinculado</option></select></label>
+    <label>Recebido a partir de<input type="date" name="from" [(ngModel)]="filters['created_from']"></label>
+    <label>Recebido até<input type="date" name="to" [(ngModel)]="filters['created_to']"></label>
+    <button mat-raised-button color="primary" type="submit">Filtrar</button><button mat-stroked-button type="button" (click)="clear()">Limpar</button>
+  </fieldset></form>
+  <p *ngIf="message" class="success" role="status">{{ message }}</p><p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <p *ngIf="loading" role="status">Carregando preenchimentos…</p>
+  <div class="table-scroll"><table><thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Cidade / UF</th><th>Recebido em</th><th>Situação</th><th>Ações</th></tr></thead>
+    <tbody><tr *ngFor="let row of rows"><td><button class="text-button" type="button" (click)="open(row)">{{ row.name }}</button></td><td>{{ row.phone }}</td><td>{{ row.email || '—' }}</td><td>{{ row.city || '—' }} {{ row.state ? '/ ' + row.state : '' }}</td><td>{{ row.created_at | date:'dd/MM/yyyy HH:mm':'-0300' }}</td><td><span class="badge" [class.linked]="row.status === 'linked'">{{ row.status === 'linked' ? 'Vinculado' : 'Pendente' }}</span></td><td><button mat-stroked-button type="button" (click)="open(row)">{{ row.status === 'linked' ? 'Ver detalhes' : 'Vincular' }}</button></td></tr></tbody>
+  </table></div>
+  <p *ngIf="!loading && !rows.length">Nenhum preenchimento encontrado para estes filtros.</p>
+  <button mat-stroked-button type="button" *ngIf="next" [disabled]="loading" (click)="load(true)">Carregar mais</button>
+</section>

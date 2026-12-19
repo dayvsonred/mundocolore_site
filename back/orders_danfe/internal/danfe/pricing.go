@@ -139,6 +139,34 @@ func (p *pricing) invoiceSpread(header Record) (int64, error) {
 }
 
 func (p *pricing) manual(item Record) (Record, error) {
+	v, err := p.manualBase(item)
+	if err != nil {
+		return nil, err
+	}
+	v["system_cost_price_cents"] = v["cost_price_cents"]
+	_, manualCost := item["conference_cost_override_cents"]
+	_, manualSale := item["conference_sale_override_cents"]
+	v["manual_cost"], v["manual_sale"] = manualCost, manualSale
+	if manualCost {
+		cost := cents(item, "conference_cost_override_cents")
+		v["cost_price_cents"], v["price_source"] = cost, "manual"
+		if item["use_csv_price"] != true {
+			spread, e := spreadBPS(v["spread_percent"])
+			if e != nil {
+				return nil, e
+			}
+			v["sale_price_cents"] = priceFields(cost, spread, "manual")["sale_price_cents"]
+			v["sale_base_cents"], v["sale_base_source"] = cost, "manual"
+		}
+	}
+	v["system_sale_price_cents"] = v["sale_price_cents"]
+	if manualSale {
+		v["sale_price_cents"] = cents(item, "conference_sale_override_cents")
+	}
+	return v, nil
+}
+
+func (p *pricing) manualBase(item Record) (Record, error) {
 	key := str(item, "collection_key") + "#" + str(item, "order_id") + "#" + variant(str(item, "code"), str(item, "size"), str(item, "color"))
 	linked, ok := p.links[key]
 	if !ok {
@@ -173,6 +201,23 @@ func (p *pricing) manual(item Record) (Record, error) {
 		available = append(available, candidate{invoice, h})
 	}
 	v["invoices"] = enriched
+	if str(item, "source") == "manual_entry" && str(item, "price_mode") == "manual" {
+		spread, err := spreadBPS(item["manual_spread_percent"])
+		if err != nil {
+			return nil, err
+		}
+		cost := cents(item, "manual_cost_price_cents")
+		merge(v, priceFields(cost, spread, "manual"))
+		v["bipado"] = item["bipado"] == true
+		v["use_csv_price"] = item["use_csv_price"] == true
+		v["sale_base_cents"], v["sale_base_source"] = cost, "manual"
+		if item["use_csv_price"] == true {
+			base := cents(item, "value_cents")
+			v["sale_price_cents"] = priceFields(base, spread, "csv")["sale_price_cents"]
+			v["sale_base_cents"], v["sale_base_source"] = base, "csv"
+		}
+		return v, nil
+	}
 	sort.Slice(available, func(i, j int) bool {
 		ac, bc := strings.TrimSpace(str(available[i].item, "vUnCom")) != "", strings.TrimSpace(str(available[j].item, "vUnCom")) != ""
 		if ac != bc {

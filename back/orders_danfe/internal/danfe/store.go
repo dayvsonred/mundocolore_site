@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -32,10 +33,11 @@ type DynamoStore struct{ DB dynamodbiface.DynamoDBAPI }
 
 // Revision checks protect reservations and make audit+state changes indivisible.
 type Change struct {
-	Table    string
-	Item     Record
-	Create   bool
-	Revision int64
+	Table       string
+	Item        Record
+	Create      bool
+	Revision    int64
+	OperationID string
 }
 
 func revision(r Record) int64 {
@@ -51,6 +53,13 @@ func revision(r Record) int64 {
 }
 func (s DynamoStore) Atomic(ctx context.Context, changes []Change) error {
 	writes := []*dynamodb.TransactWriteItem{}
+	metadata := map[string]bool{}
+	for _, c := range changes {
+		if str(c.Item, "sk") == "META" {
+			metadata[c.Table+"|"+str(c.Item, "pk")] = true
+		}
+	}
+	guards := map[string]bool{}
 	for _, c := range changes {
 		item, e := dynamodbattribute.MarshalMap(c.Item)
 		if e != nil {
@@ -67,7 +76,36 @@ func (s DynamoStore) Atomic(ctx context.Context, changes []Change) error {
 			p.ExpressionAttributeNames = map[string]*string{"#r": aws.String("revision")}
 			p.ExpressionAttributeValues = map[string]*dynamodb.AttributeValue{":r": {N: aws.String(strconv.FormatInt(c.Revision, 10))}}
 		}
+		pk := str(c.Item, "pk")
+		if !c.Create && str(c.Item, "sk") == "META" && (strings.HasPrefix(pk, "ORDER#") || strings.HasPrefix(pk, "CLIENT#")) {
+			if p.ExpressionAttributeNames == nil {
+				p.ExpressionAttributeNames = map[string]*string{}
+			}
+			p.ExpressionAttributeNames["#lock"] = aws.String("merge_operation_id")
+			condition := "attribute_not_exists(#lock)"
+			if c.OperationID != "" {
+				condition = "#lock = :operation"
+				p.ExpressionAttributeValues[":operation"] = &dynamodb.AttributeValue{S: aws.String(c.OperationID)}
+			}
+			p.ConditionExpression = aws.String("(" + aws.StringValue(p.ConditionExpression) + ") AND " + condition)
+			if strings.HasPrefix(pk, "CLIENT#") && c.OperationID == "" {
+				p.ConditionExpression = aws.String(aws.StringValue(p.ConditionExpression) + " AND attribute_not_exists(merged_into)")
+			}
+		}
 		writes = append(writes, &dynamodb.TransactWriteItem{Put: p})
+		guardKey := c.Table + "|" + pk
+		if strings.HasPrefix(pk, "ORDER#") && str(c.Item, "sk") != "META" && !metadata[guardKey] && !guards[guardKey] {
+			guards[guardKey] = true
+			check := &dynamodb.Update{TableName: aws.String(c.Table), Key: key(pk, "META"), UpdateExpression: aws.String("ADD #revision :one"), ConditionExpression: aws.String("attribute_exists(pk) AND attribute_not_exists(#lock)"), ExpressionAttributeNames: map[string]*string{"#lock": aws.String("merge_operation_id"), "#revision": aws.String("revision")}, ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{":one": {N: aws.String("1")}}}
+			if c.OperationID != "" {
+				check.ConditionExpression = aws.String("#lock = :operation")
+				check.ExpressionAttributeValues[":operation"] = &dynamodb.AttributeValue{S: aws.String(c.OperationID)}
+			}
+			writes = append(writes, &dynamodb.TransactWriteItem{Update: check})
+		}
+	}
+	if len(writes) > 100 {
+		return fmt.Errorf("operação excede o limite transacional")
 	}
 	_, e := s.DB.TransactWriteItemsWithContext(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: writes})
 	if a, ok := e.(*dynamodb.TransactionCanceledException); ok {

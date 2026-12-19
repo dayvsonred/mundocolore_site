@@ -31,6 +31,8 @@ small { display: block; overflow-wrap: anywhere; } pre { white-space: pre-wrap; 
 .export-controls { margin-top: 1.5rem; align-items: end; }
 .client-orders-table tfoot { font-weight: 600; background: #f2f6f6; }
 .client-name { text-align: left; }
+.customer-checkbox { width: 18px; height: 18px; min-height: 0; accent-color: #674191; }
+.customer-selection-actions { align-items: center; margin-bottom: .8rem; }
 .schedule-panel { margin-top: 1rem; }
 .client-receipt-settings { border-top: 1px solid #e1e5e8; margin-top: 1rem; padding-top: .6rem; }
 .export-selection-actions { align-items: center; margin: 1rem 0 .3rem; }

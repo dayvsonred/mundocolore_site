@@ -19,8 +19,13 @@ import { AdminOrderPaymentsComponent } from './admin-order-payments/admin-order-
 import { AdminAnalyticsComponent } from './admin-analytics/admin-analytics.component';
 import { AdminEmailsComponent } from './admin-emails/admin-emails.component';
 import { ManualAdminComponent } from './manual-admin/manual-admin.component';
+import { CustomerMergeDialogComponent } from './manual-admin/customer-merge-dialog.component';
+import { ManualItemCreateDialogComponent } from './manual-admin/manual-item-create-dialog.component';
 import { ManualItemEditDialogComponent } from './manual-admin/manual-item-edit-dialog.component';
 import { PrintingAdminComponent } from './printing-admin/printing-admin.component';
+import { ExternalRegistrationsComponent } from './external-registrations/external-registrations.component';
+import { ExternalRegistrationLinkDialogComponent } from './external-registrations/external-registration-link-dialog.component';
+import { ManualConferencesComponent } from './manual-conferences/manual-conferences.component';
 
 @NgModule({
   imports: [
@@ -29,6 +34,9 @@ import { PrintingAdminComponent } from './printing-admin/printing-admin.componen
     AccountRoutingModule
   ],
   declarations: [
+    ManualConferencesComponent,
+    ExternalRegistrationsComponent,
+    ExternalRegistrationLinkDialogComponent,
     AccountPageComponent,
     ChangePasswordComponent,
     ProfileDetailsComponent,
@@ -45,6 +53,8 @@ import { PrintingAdminComponent } from './printing-admin/printing-admin.componen
     AdminAnalyticsComponent,
     AdminEmailsComponent,
     ManualAdminComponent,
+    CustomerMergeDialogComponent,
+    ManualItemCreateDialogComponent,
     ManualItemEditDialogComponent,
     PrintingAdminComponent
   ],

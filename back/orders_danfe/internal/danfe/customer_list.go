@@ -19,6 +19,9 @@ func phoneDigits(value string) string {
 }
 
 func customerListMatches(r Record, q map[string]string) bool {
+	if str(r, "merged_into") != "" {
+		return false
+	}
 	if q["status"] != "" && str(r, "status") != q["status"] {
 		return false
 	}
@@ -33,6 +36,9 @@ func customerListMatches(r Record, q map[string]string) bool {
 	if q["phone"] != "" && !strings.Contains(phoneDigits(str(r, "phone")), phoneDigits(q["phone"])) {
 		return false
 	}
+	if q["cpf"] != "" && !strings.Contains(phoneDigits(str(r, "cpf")), phoneDigits(q["cpf"])) {
+		return false
+	}
 	if q["q"] != "" && !itemSearch(str(r, "name"), q["q"]) {
 		digits := phoneDigits(q["q"])
 		if digits == "" || !strings.Contains(phoneDigits(str(r, "phone")), digits) {
@@ -45,7 +51,7 @@ func customerListMatches(r Record, q map[string]string) bool {
 func (s Service) ListCustomers(ctx context.Context, q map[string]string, limit int) (Record, error) {
 	filters := Record{"resource": "customers-manual"}
 	clean := map[string]string{"cursor": q["cursor"]}
-	for _, key := range []string{"q", "name", "phone", "neighborhood", "city", "state", "status"} {
+	for _, key := range []string{"q", "name", "phone", "cpf", "neighborhood", "city", "state", "status"} {
 		value := strings.TrimSpace(q[key])
 		if len(value) > 200 || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 			return nil, fmt.Errorf("filtro de cliente inválido: %s", key)
@@ -59,6 +65,9 @@ func (s Service) ListCustomers(ctx context.Context, q map[string]string, limit i
 	}
 	if q["phone"] != "" && phoneDigits(q["phone"]) == "" {
 		return nil, fmt.Errorf("informe os números do telefone")
+	}
+	if q["cpf"] != "" && (!numericContact.MatchString(q["cpf"]) || phoneDigits(q["cpf"]) == "") {
+		return nil, fmt.Errorf("informe os números do CPF")
 	}
 	if state := normalized(q["state"]); state != "" && (len(state) != 2 || strings.IndexFunc(state, func(r rune) bool { return r < 'A' || r > 'Z' }) >= 0) {
 		return nil, fmt.Errorf("UF deve ter duas letras")

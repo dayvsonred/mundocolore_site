@@ -2,12 +2,22 @@
   "extends": "./tsconfig.spec.json",
   "files": ["src/test-manual.ts", "src/polyfills.ts"],
   "include": [
+    "src/app/features/account/manual-conferences/*.spec.ts",
+    "src/app/core/services/manual-conferences.service.spec.ts",
+    "src/app/features/external-registration/external-registration.spec.ts",
+    "src/app/features/account/external-registrations/external-registrations.spec.ts",
+    "src/app/core/services/external-registrations.service.spec.ts",
     "src/app/features/public-order/public-order.spec.ts",
     "src/app/features/account/manual-admin/manual-admin.component.spec.ts",
     "src/app/features/account/manual-admin/manual-order-export.spec.ts",
     "src/app/features/account/manual-admin/installment-schedule.spec.ts",
     "src/app/features/account/manual-admin/manual-item-edit-dialog.component.spec.ts",
+    "src/app/features/account/manual-admin/customer-operations-dialog.spec.ts",
     "src/app/core/services/manual-orders.service.spec.ts",
+    "src/app/core/services/manual-order-export-data.service.spec.ts",
+    "src/app/features/account/manual-admin/manual-web-spreadsheet.spec.ts",
+    "src/app/features/account/manual-admin/manual-payment-web-spreadsheet.spec.ts",
+    "src/app/shared/components/web-spreadsheet/web-spreadsheet.component.spec.ts",
     "src/**/*.d.ts"
   ]
 }

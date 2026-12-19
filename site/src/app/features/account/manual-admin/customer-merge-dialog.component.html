@@ -1,0 +1,33 @@
+<h2 mat-dialog-title>Unificar pedidos das clientes</h2>
+<mat-dialog-content>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <ng-container *ngIf="!job && !data.operationId">
+    <p>Todos os itens das clientes selecionadas serão reunidos na destinatária. Marcas, coleções, unidades e histórico serão preservados.</p>
+    <ul><li *ngFor="let client of data.clients">{{ client.name }}</li></ul>
+    <label>Quem receberá os pedidos?<select [(ngModel)]="targetId" (ngModelChange)="changed(true)" [disabled]="busy"><option value="">Selecione a destinatária</option><option *ngFor="let client of data.clients" [value]="client.id">{{ client.name }}</option></select></label>
+    <div *ngIf="preview" class="preview">
+      <p><strong>{{ preview.item_count }} unidades nas clientes selecionadas.</strong> Os itens da destinatária serão mantidos; os demais serão transferidos.</p>
+      <p *ngFor="let client of preview.clients">{{ client.name }}: {{ client.item_count }} unidade(s)</p>
+      <p *ngFor="let order of preview.orders">{{ order.order_name }}: {{ order.item_count }} unidade(s) após unificar.</p>
+      <div *ngFor="let conflict of preview.conflicts" class="conflict">
+        <label>Parcelas e datas de {{ conflict.order_name }}<select [(ngModel)]="settingsSources[conflict.order_id]" (ngModelChange)="changed()" [disabled]="busy"><option value="">Escolha a configuração que será mantida</option><option *ngFor="let option of conflict.options" [value]="option.client_id">{{ option.client_name }} — {{ option.installments }} parcelas · {{ option.installment_start_date || 'sem data' }}{{ option.fixed_due_day ? ' · dia fixo' : '' }}</option></select></label>
+      </div>
+      <p>Os cadastros de origem permanecerão no histórico, vinculados à destinatária, e sairão da lista ativa. O endereço e os contatos da destinatária serão mantidos.</p>
+      <p *ngIf="!reviewed">Confira novamente a prévia após alterar as configurações.</p>
+    </div>
+  </ng-container>
+  <div *ngIf="job" role="status">
+    <p><strong>{{ job.moved_count }} unidade(s) transferidas.</strong></p>
+    <p>{{ job.position }} de {{ job.orders.length }} grupos processados.</p>
+    <p>As clientes e os pedidos envolvidos ficam bloqueados até concluir. Em caso de interrupção, use “Retomar unificação” na lista de clientes.</p>
+  </div>
+  <p *ngIf="busy" role="status">{{ job ? 'Unificando os pedidos…' : 'Conferindo os dados…' }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button type="button" (click)="close()" [disabled]="busy && !job">{{ job ? 'Fechar acompanhamento' : 'Cancelar' }}</button>
+  <button type="button" *ngIf="job || data.operationId" (click)="resume(job?.id || data.operationId!)" [disabled]="busy">Retomar unificação</button>
+  <ng-container *ngIf="!job && !data.operationId">
+    <button type="button" (click)="submit()" [disabled]="busy || !targetId">Conferir unificação</button>
+    <button type="button" class="primary" (click)="submit(true)" [disabled]="busy || !canConfirm">Confirmar unificação</button>
+  </ng-container>
+</mat-dialog-actions>

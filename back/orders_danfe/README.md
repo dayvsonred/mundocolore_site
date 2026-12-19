@@ -316,6 +316,45 @@ permanecem sem datas, e o QR público não recebe informações do parcelamento.
 Não é necessária migração de tabelas. Atualize também o app de etiquetas para
 exibir e validar os vencimentos recebidos da API.
 
+## Conferência financeira dos pedidos manuais
+
+`GET /orders-manual/{order_id}/conference` consulta unidades originais com preços
+efetivos, bipagem atual e dados do último registro financeiro. Usa `limit` (até
+100) e `cursor`; a paginação é vinculada ao pedido e às revisões do pedido e da
+conferência. Uma alteração concorrente retorna 409, inclusive na última página.
+Somente importações concluídas aparecem. `snapshot_saved` informa se os preços
+e as opções atuais ainda coincidem com o último registro dessa unidade.
+
+`PATCH /orders-manual/{order_id}/conference` recebe `expected_revision`,
+`request_id`, `reason` e `rows` (1 a 40). Cada linha contém `id`, `source: "order"`,
+`expected_item_revision`, `cost_price_cents`, `sale_price_cents`, `manual_cost`,
+`manual_sale` e `note` opcional. A API confere pertencimento, conclusão da
+importação, revisões e preços automáticos antes de gravar. Valores monetários são
+inteiros não negativos em centavos; zero é válido. Bloqueia alteração de preços
+com reserva de impressão pendente e durante operações de união de clientes.
+
+As opções manuais persistem `conference_cost_override_cents` e
+`conference_sale_override_cents` na unidade original. A função central de preços
+aplica esses ajustes em pedidos, consultas de clientes, documentos e novas
+impressões. Com custo ajustado e venda automática, o custo ajustado recebe o
+spread; se `use_csv_price` estiver ativo, o CSV continua como base da venda.
+Uma venda manual tem prioridade até ser restaurada. Remover as opções manuais
+restaura as regras originais do item, sem editar CSV ou XML. As respostas também
+incluem `manual_cost`, `manual_sale`, `system_cost_price_cents` (custo sem ajuste da
+conferência) e `system_sale_price_cents` (venda sem ajuste explícito de venda).
+
+Uma transação grava as unidades alteradas, revisão de preços do pedido, registro
+financeiro em `CONFERENCE#{order_id}`, recibo idempotente do `request_id` e evento
+`manual_conference_saved`, com usuário, motivo e valores anteriores/novos.
+Uma repetição do mesmo pedido retorna a mesma versão e `item_revisions`, sem
+gravar novamente. O limite de 40 unidades mantém até 84 gravações dentro do limite
+de 100 do DynamoDB. Não altera bipagens, notas fiscais nem snapshots históricos;
+preparações antigas exigem atualização após ajuste de preços. A consulta mostra
+preços atuais; registros e auditoria conservam os valores de cada salvamento.
+
+As rotas usam a autenticação administrativa existente. Não há nova tabela,
+índice ou rota raiz no gateway. Publicar backend antes do frontend.
+
 ## Verificação e publicação
 
 ```powershell

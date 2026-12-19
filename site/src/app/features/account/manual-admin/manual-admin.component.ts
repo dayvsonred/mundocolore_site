@@ -3,11 +3,17 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import { forkJoin, from, Observable, of, Subject, throwError } from 'rxjs';
 import { catchError, concatMap, finalize, map, takeUntil, tap, toArray } from 'rxjs/operators';
-import { ImportPreview, ManualOrderDocument, ManualOrdersService, ManualPage, ManualRecord } from '../../../core/services/manual-orders.service';
+import { ImportPreview, ManualOrdersService, ManualPage, ManualRecord } from '../../../core/services/manual-orders.service';
+import { ManualOrderExportDataService, ManualExportScope } from '../../../core/services/manual-order-export-data.service';
+import { spreadsheetRowCount, WebSpreadsheetData } from '../../../shared/components/web-spreadsheet/web-spreadsheet.model';
+import { manualWebSpreadsheet } from './manual-web-spreadsheet';
+import { manualPaymentWebSpreadsheet } from './manual-payment-web-spreadsheet';
 import { ProductBrandRecord, ProductCollectionRecord, ProductService } from '../../../core/services/product.service';
 import { ManualItemDialogResult, ManualItemEditDialogComponent } from './manual-item-edit-dialog.component';
 import { combineManualOrders, exportManualOrder, ManualExportFormat, ManualPdfLayout } from './manual-order-export';
 import { displayDueDate, previewDueDates } from './installment-schedule';
+import { CustomerMergeDialogComponent, CustomerMergeDialogResult } from './customer-merge-dialog.component';
+import { ManualItemCreateDialogComponent } from './manual-item-create-dialog.component';
 
 interface OrderItemFilters {
   client: string; code: string; color: string; size: string; checked: string; invoice_status: string; invoice_q: string;
@@ -24,6 +30,7 @@ const emptyItemFilters = (): OrderItemFilters => ({
 export class ManualAdminComponent implements OnInit, OnDestroy {
   view = 'orders-manual';
   rows: ManualRecord[] = [];
+  private selectedCustomers = new Map<string, ManualRecord>();
   brands: ProductBrandRecord[] = [];
   collections: ProductCollectionRecord[] = [];
   filters: Record<string, string> = { brand: '', collection_key: '', q: '', status: '' };
@@ -69,7 +76,12 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
   bulkPricingChoice?: boolean;
   exportFormat: ManualExportFormat = 'pdf';
   exportPdfLayout: ManualPdfLayout = 'normal';
-  exportScope = 'all';
+  get isWebExport(): boolean { return this.exportFormat === 'WEB_SPREADSHEET' || this.exportFormat === 'WEB_SPREADSHEET_PAYMENT'; }
+  exportScope: ManualExportScope = 'all';
+  webSpreadsheet?: WebSpreadsheetData;
+  exporting = false;
+  private exportRequestId = 0;
+  private exportCancelled = new Subject<void>();
   private exportSelection = new Map<string, { id: string; order_id: string }>();
   private bulkExportChoice?: boolean;
   ean = '';
@@ -83,15 +95,17 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
   documentURL = '';
   fieldDictionary: Record<string, string> = {};
   readonly customerFields = [
-    ['name', 'Nome'], ['phone', 'Telefone / WhatsApp'], ['email', 'E-mail'], ['postal_code', 'CEP'],
+    ['name', 'Nome'], ['phone', 'Telefone / WhatsApp'], ['email', 'E-mail'], ['cpf', 'CPF'], ['postal_code', 'CEP'],
     ['street', 'Logradouro'], ['number', 'Número'], ['complement', 'Complemento'], ['neighborhood', 'Bairro'],
-    ['city', 'Cidade'], ['state', 'UF'], ['notes', 'Observações']
+    ['city', 'Cidade'], ['state', 'UF'], ['referral_name', 'Indicação'], ['notes', 'Observações']
   ];
 
-  constructor(private api: ManualOrdersService, private products: ProductService, private route: ActivatedRoute, private dialog: MatDialog) {}
+  constructor(private api: ManualOrdersService, private products: ProductService, private route: ActivatedRoute, private dialog: MatDialog,
+    private exportData: ManualOrderExportDataService) {}
   ngOnInit(): void {
     this.route.data.pipe(takeUntil(this.destroyed)).subscribe(data => {
       this.view = String(data['view'] || 'orders-manual');
+      this.selectedCustomers.clear();
       this.closeOrder(); this.selectedInvoice = undefined; this.closeCustomer();
       this.spreadInvoice = undefined;
       this.closeOrderDates();
@@ -103,6 +117,39 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
     });
   }
   get title(): string { return this.view === 'customers-manual' ? 'Clientes manuais' : this.view === 'danfe' ? 'Notas DANFE' : 'Pedidos manuais'; }
+  get selectedCustomerCount(): number { return this.selectedCustomers.size; }
+  isCustomerSelected(client: ManualRecord): boolean { return this.selectedCustomers.has(client.id); }
+  get allLoadedCustomersSelected(): boolean {
+    const available = this.rows.filter(client => !client['merge_operation_id']);
+    return available.length > 0 && available.every(client => this.isCustomerSelected(client));
+  }
+  get customerSelectionIndeterminate(): boolean { return !this.allLoadedCustomersSelected && this.rows.some(client => this.isCustomerSelected(client)); }
+  toggleCustomer(client: ManualRecord, checked: boolean): void {
+    if (this.loading || client['merge_operation_id']) return;
+    if (checked) this.selectedCustomers.set(client.id, { ...client }); else this.selectedCustomers.delete(client.id);
+  }
+  toggleLoadedCustomers(checked: boolean): void { this.rows.forEach(client => this.toggleCustomer(client, checked)); }
+  clearCustomerSelection(): void { this.selectedCustomers.clear(); }
+  mergeCustomers(operationId?: string): void {
+    if (this.loading || this.pricingDraftCount || (!operationId && (this.selectedCustomerCount < 2 || this.selectedCustomerCount > 20))) return;
+    this.dialog.open(CustomerMergeDialogComponent, { width: '760px', maxWidth: '95vw', data: { clients: [...this.selectedCustomers.values()], operationId } })
+      .afterClosed().pipe(takeUntil(this.destroyed)).subscribe((result?: CustomerMergeDialogResult) => {
+        if (!result?.refresh) return;
+        this.clearCustomerSelection(); this.webSpreadsheet = undefined; this.clearExportSelection(); this.load();
+        if (result.completed && result.targetId) { this.message = 'Pedidos unificados. Os itens e o histórico foram preservados.'; this.openCustomer(result.targetId); }
+        else if (this.customer) this.closeCustomer();
+      });
+  }
+  addCustomerItem(): void {
+    if (this.loading || this.pricingDraftCount || this.selectedCustomerCount !== 1) return;
+    const client = [...this.selectedCustomers.values()][0];
+    this.dialog.open(ManualItemCreateDialogComponent, { width: '760px', maxWidth: '95vw', data: { client, orderId: this.customer?.id === client.id ? this.clientFilters['order_id'] : '' } })
+      .afterClosed().pipe(takeUntil(this.destroyed)).subscribe((result?: { saved: boolean }) => {
+        if (!result?.saved) return;
+        this.message = 'Item incluído no pedido da cliente.'; this.webSpreadsheet = undefined; this.load();
+        if (this.customer?.id === client.id) { this.loadClientOrders(); this.loadClientOrderOptions(client.id); }
+      });
+  }
   get filteredCollections(): ProductCollectionRecord[] { return this.collections.filter(c => !this.filters['brand'] || (c.brand_key || c.brand) === this.filters['brand']); }
   get candidateNames(): string[] { return Object.keys(this.preview?.client_candidates || {}).filter(k => (this.preview?.client_candidates?.[k] || []).length > 0); }
   get customerOrders(): ManualRecord[] {
@@ -350,6 +397,7 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
     } catch (e) { this.fail(e); }
   }
   openCustomer(id = ''): void {
+    this.resetWebSpreadsheet();
     const requestId = ++this.customerRequestId;
     this.clientRequestId++;
     this.customer = undefined; this.clientOrderOptions = []; this.pricingDrafts = {}; this.bulkPricingChoice = undefined;
@@ -365,7 +413,10 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
         this.loadClientOrderOptions(id);
       }, () => requestId === this.customerRequestId);
   }
-  closeCustomer(): void { this.customerRequestId++; this.clientRequestId++; this.customer = undefined; this.pricingDrafts = {}; this.clearExportSelection(); }
+  closeCustomer(): void { this.resetWebSpreadsheet(); this.customerRequestId++; this.clientRequestId++; this.customer = undefined; this.pricingDrafts = {}; this.clearExportSelection(); }
+  private resetWebSpreadsheet(): void {
+    this.exportRequestId++; this.exportCancelled.next(); this.exporting = false; this.webSpreadsheet = undefined;
+  }
   saveCustomer(): void {
     if (!this.customer) return;
     if (!this.validDate(this.customer.installment_start_date || '',!!this.customer.fixed_due_day)) return;
@@ -438,6 +489,7 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
     }, () => this.customer?.id === id);
   }
   previewSale(item: ManualRecord): number {
+    if (item.manual_sale) return item.sale_price_cents || 0;
     const base = this.pricingChoice(item) ? item.value_cents || 0 : item.cost_price_cents || 0;
     const factor = 10000 + Math.round((item.spread_percent || 0) * 100);
     return Math.floor(base / 10000) * factor + Math.floor(((base % 10000) * factor + 5000) / 10000);
@@ -476,27 +528,38 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
       this.error = 'Marque os itens na primeira coluna da tabela antes de exportar os selecionados.'; return;
     }
     const cid = this.customer.id;
-    const filters: Record<string, string> = this.exportScope === 'filtered' ? this.appliedClientFilters : {};
-    const oid = this.exportScope === 'filtered' ? filters['order_id'] : this.clientFilters['order_id'];
+    const scope = this.exportScope;
+    const filters = { ...this.appliedClientFilters };
+    const oid = scope === 'filtered' ? filters['order_id'] : this.clientFilters['order_id'];
     const format = this.exportFormat;
     const layout = this.exportPdfLayout;
-    const document = (orderId: string) => this.api.request<ManualOrderDocument>('GET', `/orders-manual/${encodeURIComponent(orderId)}/clients/${encodeURIComponent(cid)}/document`, undefined, filters);
-    let documents: Observable<ManualOrderDocument[]>;
-    if (this.exportScope === 'selected') {
-      const groups = new Map<string, string[]>();
-      this.exportSelection.forEach(item => groups.set(item.order_id, [...(groups.get(item.order_id) || []), item.id]));
-      documents = from([...groups.entries()]).pipe(
-        concatMap(([orderId, ids]) => this.api.request<ManualOrderDocument>('POST', `/orders-manual/${encodeURIComponent(orderId)}/clients/${encodeURIComponent(cid)}/document`, { item_ids: ids })), toArray()
-      );
-    } else documents = oid ? forkJoin([document(oid)]) : this.api.request<{ orders: ManualRecord[] }>('GET', `/orders-manual/clients/${encodeURIComponent(cid)}/order-options`).pipe(
-      concatMap(options => {
-        const ids = [...new Set((options.orders || []).map(order => order.order_id))];
-        if (!ids.length) throw new Error('Este cliente ainda não tem pedidos para exportar.');
-        return from(ids).pipe(concatMap(orderId => document(orderId)), toArray());
-      })
-    );
-    this.run(documents.pipe(concatMap(docs => from(exportManualOrder(combineManualOrders(docs), format, layout)))),
-      () => { this.message = 'Arquivo exportado com os valores de venda salvos.'; });
+    const generation = this.customerRequestId, requestId = ++this.exportRequestId;
+    const current = () => cid === this.customer?.id && generation === this.customerRequestId && requestId === this.exportRequestId;
+    this.exporting = true; this.message = '';
+    const payment = format === 'WEB_SPREADSHEET_PAYMENT';
+    const documents = this.exportData.documents({ clientId: cid, scope, orderId: oid, filters, selection: [...this.exportSelection.values()], includePaymentData: payment });
+    this.run<WebSpreadsheetData | undefined>(documents.pipe(
+      concatMap(docs => {
+        if (!current()) return of(undefined);
+        if (format === 'WEB_SPREADSHEET') return of(manualWebSpreadsheet(docs, scope));
+        if (format === 'WEB_SPREADSHEET_PAYMENT') return of(manualPaymentWebSpreadsheet(docs, scope));
+        if (!docs.length) throw new Error('Este cliente ainda não tem pedidos para exportar.');
+        return from(exportManualOrder(combineManualOrders(docs), format, layout)).pipe(map(() => undefined));
+      }),
+      catchError(error => {
+        // An explicitly chosen order can have lost its last unit since the options were loaded.
+        const message = error?.error?.message || error?.message;
+        if ((format === 'WEB_SPREADSHEET' || payment) && message === 'pedido sem itens para este cliente') return of(payment ? manualPaymentWebSpreadsheet([], scope) : manualWebSpreadsheet([], scope));
+        return throwError(() => error);
+      }),
+      takeUntil(this.exportCancelled),
+      finalize(() => { if (requestId === this.exportRequestId) this.exporting = false; })
+    ), sheet => {
+      if (sheet) {
+        this.webSpreadsheet = sheet;
+        this.message = spreadsheetRowCount(sheet) ? 'Planilha gerada com os valores de venda salvos.' : 'Nenhum item encontrado para esta exportação.';
+      } else this.message = 'Arquivo exportado com os valores de venda salvos.';
+    }, current);
   }
   searchEAN(): void {
     this.run(this.api.request<NonNullable<ManualAdminComponent['lookup']>>('GET', `/danfe/ean/${encodeURIComponent(this.ean.trim())}/orders`, undefined,
@@ -537,5 +600,5 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
         if (this.selectedOrder) { this.openOrder(this.selectedOrder); this.loadOrderSizes(this.selectedOrder.id); } else this.load();
       });
   }
-  ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); }
+  ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); this.exportCancelled.complete(); }
 }

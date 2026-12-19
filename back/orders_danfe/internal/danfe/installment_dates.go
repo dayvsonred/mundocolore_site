@@ -66,6 +66,9 @@ func (s Service) receiptDates(ctx context.Context, oid, cid string) (Record, err
 			return nil, err
 		}
 		start := str(r, "installment_start_date")
+		if source.name == "client_order" && r["merge_preserve_dates"] == true && start == "" {
+			return Record{"installment_start_date": "", "fixed_due_day": false, "schedule_source": "client_order"}, nil
+		}
 		if start == "" {
 			continue
 		}

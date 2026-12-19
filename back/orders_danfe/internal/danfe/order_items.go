@@ -142,6 +142,9 @@ func (s Service) printOrderCondition(ctx context.Context, v Record) (Change, err
 	if err != nil {
 		return Change{}, err
 	}
+	if err = operationAvailable(o); err != nil {
+		return Change{}, err
+	}
 	if h == nil || o == nil || cents(h, "order_items_revision") != cents(o, "items_revision") {
 		return Change{}, fmt.Errorf("Itens do pedido foram editados. Faça uma nova busca antes de imprimir.")
 	}

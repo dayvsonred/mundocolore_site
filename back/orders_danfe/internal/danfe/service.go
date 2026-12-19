@@ -302,10 +302,16 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 	meta := record("ORDER#"+req.OrderID, "IMPORT#"+id, "csv_import")
 	merge(meta, Record{"id": id, "order_id": req.OrderID, "filename": req.Filename, "content_hash": digest(b), "row_count": len(p.Rows), "client_count": len(p.Clients), "repeated_rows": p.RepeatedRows, "created_by": user, "resolutions": string(resolutionJSON)})
 	owner := newID()
+	release, err := s.beginManualImport(ctx, req.OrderID, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if e = s.DB.Acquire(ctx, s.Orders, meta, owner); e != nil {
 		return nil, e
 	}
 	createdClients := map[string]bool{}
+	canonicalClients := map[string]Record{}
 	orderRows := []Record{}
 	for n, row := range p.Rows {
 		cid := resolutions[row.Client]
@@ -318,11 +324,27 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 			}
 			createdClients[cid] = true
 		}
+		canonical, ok := canonicalClients[cid]
+		if !ok {
+			var err error
+			canonical, err = s.activeCustomer(ctx, cid)
+			if err != nil {
+				return nil, err
+			}
+			canonicalClients[cid] = canonical
+		}
+		cid = str(canonical, "id")
 		r := record("ORDER#"+req.OrderID, fmt.Sprintf("ITEM#%s#%06d", id, row.Line), "manual_item")
 		merge(r, Record{"id": id + fmt.Sprintf("-%06d", row.Line), "order_id": req.OrderID, "order_name": str(o, "name"), "import_id": id, "line": row.Line, "client_id": cid, "client_name": row.Client, "original_client": row.OriginalClient, "code": row.Code, "color": row.Color, "size": row.Size, "value": row.Value, "value_cents": row.ValueCents, "quantity": 1, "notes": row.Notes, "source": "manual_csv", "collection_key": str(o, "collection_key"), "brand": str(o, "brand"), "year": str(o, "year"), "collection": str(o, "collection"), "g2pk": "CLIENT#" + cid, "g2sk": req.OrderID + "#" + id + fmt.Sprintf("#%06d", row.Line), "g3pk": "VARIANT#" + str(o, "collection_key") + "#" + variant(row.Code, row.Size, row.Color), "g3sk": req.OrderID + "#" + id + fmt.Sprintf("#%06d", row.Line)})
 		merge(r, rowPrices[n])
+		r["client_name"] = str(canonical, "name")
 		orderRows = append(orderRows, r)
 	}
+	releaseCustomers, err := s.leaseImportCustomers(ctx, orderRows, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseCustomers()
 	if e = s.DB.BatchPut(ctx, s.Orders, orderRows); e != nil {
 		return nil, e
 	}
@@ -333,7 +355,7 @@ func (s Service) ImportCSV(ctx context.Context, req ImportRequest, user string) 
 }
 func customerRecord(id, name, user string) Record {
 	r := record("CLIENT#"+id, "META", "manual_customer")
-	return merge(r, Record{"id": id, "name": normalized(name), "status": "draft", "created_by": user, "updated_at": now(), "g1pk": "CUSTOMERS", "g1sk": normalized(name) + "#" + id, "g2pk": "NAME#" + normalized(name), "g2sk": id})
+	return merge(r, Record{"id": id, "name": normalized(name), "status": "draft", "created_by": user, "updated_at": now(), "g1pk": "CUSTOMERS", "g1sk": normalized(name) + "#" + id, "g2pk": "NAME#" + normalized(name), "g2sk": id, "order_ids": []string{}, "order_ids_complete": true})
 }
 func (s Service) SaveCustomer(ctx context.Context, id string, input Record, user string) (Record, error) {
 	var r Record
@@ -350,44 +372,15 @@ func (s Service) SaveCustomer(ctx context.Context, id string, input Record, user
 		if r == nil {
 			return nil, fmt.Errorf("cliente não encontrado")
 		}
-	}
-	if e = checkExpectedRevision(r, input); e != nil {
-		return nil, e
+		if e = operationAvailable(r); e != nil {
+			return nil, e
+		}
 	}
 	oldRevision := revision(r)
-	dateChanged, e := datePatch(r, input)
+	r, dateChanged, e := prepareCustomerUpdate(r, input, user)
 	if e != nil {
 		return nil, e
 	}
-	for _, k := range []string{"name", "phone", "email", "postal_code", "street", "number", "complement", "neighborhood", "city", "state", "notes", "status"} {
-		if v, ok := input[k]; ok {
-			value, yes := v.(string)
-			if !yes || len(value) > 2000 {
-				return nil, fmt.Errorf("campo inválido: %s", k)
-			}
-			r[k] = strings.TrimSpace(value)
-		}
-	}
-	r["name"] = normalized(str(r, "name"))
-	r["state"] = normalized(str(r, "state"))
-	if str(r, "name") == "" || len(str(r, "name")) > 200 {
-		return nil, fmt.Errorf("nome obrigatório (até 200 caracteres)")
-	}
-	if str(r, "status") != "draft" && str(r, "status") != "complete" {
-		return nil, fmt.Errorf("situação inválida")
-	}
-	if str(r, "status") == "complete" {
-		for _, k := range []string{"phone", "street", "number", "neighborhood", "city", "state"} {
-			if str(r, k) == "" {
-				return nil, fmt.Errorf("para concluir, preencha: %s", k)
-			}
-		}
-	}
-	r["g1sk"] = str(r, "name") + "#" + id
-	r["g2pk"] = "NAME#" + str(r, "name")
-	r["updated_at"] = now()
-	r["updated_by"] = user
-	r["revision"] = oldRevision + 1
 	changes := []Change{{Table: s.Customers, Item: r, Create: create, Revision: oldRevision}}
 	if dateChanged {
 		changes = append(changes, s.logChange("customer_installment_dates_updated", id, user, Record{"client_id": id, "installment_start_date": str(r, "installment_start_date"), "fixed_due_day": r["fixed_due_day"] == true}))
@@ -396,10 +389,75 @@ func (s Service) SaveCustomer(ctx context.Context, id string, input Record, user
 	return public(r), e
 }
 
+// Share customer validation and indexes with external linking, so both updates
+// can commit together with the submission status and audit entry.
+func prepareCustomerUpdate(r Record, input Record, user string) (Record, bool, error) {
+	if e := checkExpectedRevision(r, input); e != nil {
+		return nil, false, e
+	}
+	oldRevision := revision(r)
+	dateChanged, e := datePatch(r, input)
+	if e != nil {
+		return nil, false, e
+	}
+	for _, k := range []string{"name", "phone", "email", "cpf", "postal_code", "street", "number", "complement", "neighborhood", "city", "state", "referral_name", "notes", "status"} {
+		if v, ok := input[k]; ok {
+			value, yes := v.(string)
+			if !yes || len(value) > 2000 {
+				return nil, false, fmt.Errorf("campo inválido: %s", k)
+			}
+			if k == "referral_name" && !validReferralName(value) {
+				return nil, false, fmt.Errorf("indicação inválida (até 200 caracteres)")
+			}
+			r[k] = strings.TrimSpace(value)
+		}
+	}
+	if value, present := input["cpf"]; present {
+		text, _ := value.(string)
+		if !numericContact.MatchString(text) || (strings.TrimSpace(text) != "" && !validCPF(phoneDigits(text))) {
+			return nil, false, fmt.Errorf("CPF inválido")
+		}
+		r["cpf"] = phoneDigits(text)
+	}
+	r["name"] = normalized(str(r, "name"))
+	r["state"] = normalized(str(r, "state"))
+	if str(r, "name") == "" || len(str(r, "name")) > 200 {
+		return nil, false, fmt.Errorf("nome obrigatório (até 200 caracteres)")
+	}
+	if str(r, "status") != "draft" && str(r, "status") != "complete" {
+		return nil, false, fmt.Errorf("situação inválida")
+	}
+	if str(r, "status") == "complete" {
+		for _, k := range []string{"phone", "street", "number", "neighborhood", "city", "state"} {
+			if str(r, k) == "" {
+				return nil, false, fmt.Errorf("para concluir, preencha: %s", k)
+			}
+		}
+	}
+	r["g1sk"] = str(r, "name") + "#" + str(r, "id")
+	r["g2pk"] = "NAME#" + str(r, "name")
+	r["updated_at"] = now()
+	r["updated_by"] = user
+	r["revision"] = oldRevision + 1
+	return r, dateChanged, nil
+}
+
 func (s Service) committed(ctx context.Context, rows []Record) ([]Record, error) {
 	out := []Record{}
 	checked := map[string]bool{}
+	ordersChecked := map[string]bool{}
 	for _, r := range rows {
+		oid := str(r, "order_id")
+		if !ordersChecked[oid] {
+			o, e := s.DB.Get(ctx, s.Orders, "ORDER#"+oid, "META")
+			if e != nil {
+				return nil, e
+			}
+			if e = operationAvailable(o); e != nil {
+				return nil, e
+			}
+			ordersChecked[oid] = true
+		}
 		k := str(r, "order_id") + "#" + str(r, "import_id")
 		done, ok := checked[k]
 		if !ok {
@@ -575,6 +633,9 @@ func (s Service) ClientOrders(ctx context.Context, id string, q map[string]strin
 	if client == nil {
 		return nil, fmt.Errorf("cliente não encontrado")
 	}
+	if e = operationAvailable(client); e != nil {
+		return nil, e
+	}
 	items, next, e := s.clientItemsPage(ctx, id, q, limit)
 	if e != nil {
 		return nil, e
@@ -661,6 +722,9 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 				return nil, err
 			}
 			for _, r := range rows {
+				if own := str(r, "barcode"); str(r, "source") == "manual_entry" && own != "" && own != ean {
+					continue
+				}
 				if str(r, "collection_key") != str(i, "collection_key") || variant(str(r, "code"), str(r, "size"), str(r, "color")) != variant(str(i, "code"), str(i, "size"), str(i, "color")) {
 					continue
 				}
@@ -716,6 +780,11 @@ func (s Service) LookupEAN(ctx context.Context, ean string, q map[string]string)
 			}
 		}
 	}
+	manualProducts, err := s.manualBarcodeMatches(ctx, ean, q, clients, seenOrders, prices)
+	if err != nil {
+		return nil, err
+	}
+	products = append(products, manualProducts...)
 	ids := []string{}
 	for id := range clients {
 		ids = append(ids, id)

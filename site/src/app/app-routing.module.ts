@@ -6,6 +6,7 @@ import { AuthGuard } from './core/guards/auth.guard';
 import { AnalyticsService } from './core/services/analytics.service';
 
 const appRoutes: Routes = [
+  { path: 'cadastro-cliente-externo', loadChildren: () => import('./features/external-registration/external-registration.module').then(m => m.ExternalRegistrationModule) },
   { path: 'pedido-publico', loadChildren: () => import('./features/public-order/public-order.module').then(m => m.PublicOrderModule) },
   {
     path: '',

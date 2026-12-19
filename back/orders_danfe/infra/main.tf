@@ -21,14 +21,14 @@ resource "aws_iam_role_policy_attachment" "logs" {
 locals {
   table_prefix = "arn:aws:dynamodb:sa-east-1:${data.aws_caller_identity.current.account_id}:table"
   tables       = ["mundocolore-danfe", "mundocolore-orders-manual", "mundocolore-customers-manual", "mundocolore-log"]
-  routes       = toset(["danfe", "orders-manual", "customers-manual", "printing", "public-orders"])
+  routes       = toset(["danfe", "orders-manual", "customers-manual", "printing", "public-orders", "public-customer-registrations", "external-registrations"])
 }
 resource "aws_iam_role_policy" "data" {
   role = aws_iam_role.lambda.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:BatchWriteItem", "dynamodb:BatchGetItem", "dynamodb:Query"], Resource = flatten([for table in local.tables : ["${local.table_prefix}/${table}", "${local.table_prefix}/${table}/index/*"]]) },
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:BatchWriteItem", "dynamodb:BatchGetItem", "dynamodb:Query"], Resource = flatten([for table in local.tables : ["${local.table_prefix}/${table}", "${local.table_prefix}/${table}/index/*"]]) },
       { Effect = "Allow", Action = ["dynamodb:GetItem"], Resource = ["${local.table_prefix}/mundocolore-products", "${local.table_prefix}/mundocolore-role"] },
       { Effect = "Allow", Action = ["dynamodb:Query"], Resource = ["${local.table_prefix}/mundocolore-products/index/product-id-index"] },
       { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = ["${aws_s3_bucket.documents.arn}/notes/*"] }
@@ -96,6 +96,23 @@ resource "aws_api_gateway_integration" "lambda" {
   type                    = "AWS_PROXY"
   uri                     = aws_lambda_function.danfe.invoke_arn
 }
+
+# Stage method settings require a concrete HTTP verb. Keep a dedicated POST
+# for public submissions so throttling does not affect the administrative API.
+resource "aws_api_gateway_method" "external_submit" {
+  rest_api_id   = data.aws_api_gateway_rest_api.gateway.id
+  resource_id   = aws_api_gateway_resource.root["public-customer-registrations"].id
+  http_method   = "POST"
+  authorization = "NONE"
+}
+resource "aws_api_gateway_integration" "external_submit" {
+  rest_api_id             = data.aws_api_gateway_rest_api.gateway.id
+  resource_id             = aws_api_gateway_resource.root["public-customer-registrations"].id
+  http_method             = aws_api_gateway_method.external_submit.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.danfe.invoke_arn
+}
 resource "aws_lambda_permission" "gateway" {
   statement_id  = "AllowAPIGatewayInvoke"
   action        = "lambda:InvokeFunction"
@@ -105,6 +122,17 @@ resource "aws_lambda_permission" "gateway" {
 }
 output "api_gateway_id" { value = data.aws_api_gateway_rest_api.gateway.id }
 output "lambda_name" { value = aws_lambda_function.danfe.function_name }
+
+resource "aws_api_gateway_method_settings" "external_submit" {
+  rest_api_id = data.aws_api_gateway_rest_api.gateway.id
+  stage_name  = "prod"
+  method_path = "${aws_api_gateway_resource.root["public-customer-registrations"].path_part}/${aws_api_gateway_method.external_submit.http_method}"
+  settings {
+    throttling_burst_limit = 10
+    throttling_rate_limit  = 2
+  }
+  depends_on = [aws_api_gateway_integration.external_submit]
+}
 
 resource "aws_s3_bucket" "documents" {
   bucket = "mundocolore-danfe-documents-${data.aws_caller_identity.current.account_id}"

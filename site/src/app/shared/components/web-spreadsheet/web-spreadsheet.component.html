@@ -1,0 +1,51 @@
+<section class="spreadsheet-card" [attr.aria-label]="title">
+  <div class="card-heading"><h3><span aria-hidden="true" class="sheet-icon">▦</span> {{ title }}</h3></div>
+  <div class="toolbar">
+    <button type="button" (click)="copy(false)" [disabled]="!selection || !totalRows || copying">Copiar seleção</button>
+    <button type="button" (click)="copy(true)" [disabled]="!totalRows || copying">{{ copying ? 'Copiando…' : 'Copiar todos os dados' }}</button>
+    <label class="include-headers"><input type="checkbox" [(ngModel)]="includeHeaders">Incluir cabeçalhos ao copiar</label>
+    <button type="button" class="close-button" (click)="closed.emit()">Fechar planilha</button>
+  </div>
+  <p class="help" id="spreadsheet-help">Arraste para selecionar células. Clique nas letras ou nos números para selecionar colunas ou linhas. Use Ctrl + C para copiar.</p>
+  <p class="notice" role="status" *ngFor="let notice of data.notices">{{ notice }}</p>
+  <div #viewport class="viewport" [style.height.px]="viewportHeight" tabindex="0" role="grid" aria-label="Dados exportados, somente leitura" aria-readonly="true" aria-multiselectable="true"
+    [attr.aria-rowcount]="totalRows + 2" [attr.aria-colcount]="data.columns.length + 1" aria-describedby="spreadsheet-help"
+    (scroll)="updateVisibleRows()" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp($event)"
+    (pointercancel)="pointerUp($event)" (lostpointercapture)="pointerUp($event)" (keydown)="keyDown($event)" (copy)="onCopy($event)">
+    <table [style.width.px]="tableWidth" role="presentation">
+      <colgroup><col [style.width.px]="44"><col *ngFor="let width of widths" [style.width.px]="width"></colgroup>
+      <thead>
+        <tr class="letters" role="row" aria-rowindex="1">
+          <th class="row-number corner" data-row="-1" data-column="-1" role="columnheader" aria-label="Selecionar todos os dados">#</th>
+          <th *ngFor="let column of data.columns; let c = index" [attr.data-row]="-1" [attr.data-column]="c" role="columnheader" [class.header-selected]="columnSelected(c)" [attr.aria-label]="'Selecionar coluna ' + letters[c] + ': ' + column.label">
+            {{ letters[c] }}<span class="resize-handle" role="separator" aria-orientation="vertical" tabindex="0" [attr.aria-label]="'Redimensionar coluna ' + letters[c]" (pointerdown)="resizeColumn($event, c)" (keydown)="resizeByKeyboard($event, c)"></span>
+          </th>
+        </tr>
+        <tr class="field-names" role="row" aria-rowindex="2"><th class="row-number corner" data-row="-1" data-column="-1" role="rowheader">1</th>
+          <th *ngFor="let column of data.columns; let c = index" data-row="-1" [attr.data-column]="c" role="columnheader" [class.header-selected]="columnSelected(c)" [title]="column.label">{{ column.label }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngIf="topSpace" class="spacer" aria-hidden="true"><td [attr.colspan]="data.columns.length + 1" [style.height.px]="topSpace"></td></tr>
+        <tr *ngFor="let row of visibleRows; trackBy: trackRow" role="row" [attr.aria-rowindex]="row.index + 3">
+          <th class="row-number" [attr.data-row]="row.index" data-column="-1" role="rowheader" [class.header-selected]="rowSelected(row.index)" [attr.aria-label]="'Selecionar linha ' + (row.index + 2)">{{ row.index + 2 }}</th>
+          <td *ngFor="let text of row.cells; let c = index" [attr.data-row]="row.index" [attr.data-column]="c" role="gridcell"
+            [attr.aria-selected]="selected(row.index, c)" [class.selected]="selected(row.index, c)" [class.numeric]="data.columns[c].kind === 'money' || data.columns[c].kind === 'percent'" [title]="text">{{ text }}</td>
+        </tr>
+        <tr *ngIf="bottomSpace" class="spacer" aria-hidden="true"><td [attr.colspan]="data.columns.length + 1" [style.height.px]="bottomSpace"></td></tr>
+      </tbody>
+    </table>
+    <p class="empty" *ngIf="!totalRows">Nenhum item encontrado para esta exportação.</p>
+  </div>
+  <div class="summary">
+    <div *ngFor="let metric of summaryItems" [class.sale-total]="metric.positive"><span>{{ metric.label }}</span>
+      <strong *ngIf="metric.kind === 'money'; else plainMetric">{{ $any(metric.value) / 100 | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+      <ng-template #plainMetric><strong [class.scope]="metric.kind === 'text'">{{ metric.value }}</strong></ng-template>
+    </div>
+  </div>
+  <p class="status" role="status" aria-live="polite">{{ status }}</p>
+  <div class="manual-copy" *ngIf="fallbackText">
+    <label>Dados para cópia manual<textarea #manualCopy readonly [value]="fallbackText" (focus)="$any($event.target).select()" aria-label="Dados em TSV para cópia manual"></textarea></label>
+    <p>Para manter zeros à esquerda ao colar somente texto, formate as colunas de códigos como Texto no programa de destino.</p>
+  </div>
+</section>

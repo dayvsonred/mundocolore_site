@@ -124,6 +124,13 @@ func (s Service) clientItemsPage(ctx context.Context, cid string, q map[string]s
 	if err := validateItemFilters(q); err != nil {
 		return nil, "", err
 	}
+	c, err := s.DB.Get(ctx, s.Customers, "CLIENT#"+cid, "META")
+	if err != nil {
+		return nil, "", err
+	}
+	if c["order_ids_complete"] == true {
+		return s.baseClientItemsPage(ctx, c, q, limit)
+	}
 	filters := Record{"client_id": cid}
 	for _, key := range clientFilterKeys {
 		filters[key] = q[key]
@@ -182,11 +189,10 @@ func (s Service) ClientOrderOptions(ctx context.Context, cid string) (Record, er
 	if client == nil {
 		return nil, fmt.Errorf("cliente não encontrado")
 	}
-	rows, err := all(ctx, s.DB, s.Orders, "g2", "CLIENT#"+cid, "")
-	if err != nil {
+	if err = operationAvailable(client); err != nil {
 		return nil, err
 	}
-	rows, err = s.liveClientRows(ctx, cid, rows)
+	rows, err := s.currentClientRows(ctx, client)
 	if err != nil {
 		return nil, err
 	}
@@ -227,11 +233,15 @@ func (s Service) ClientOrderOptions(ctx context.Context, cid string) (Record, er
 // Export is read-only: use the receipt's description/pricing builder without
 // creating a verification, public QR, print reservation or checked state.
 func (s Service) ClientOrderDocument(ctx context.Context, oid, cid string, q map[string]string) (Record, error) {
+	if flag := q["include_payment_data"]; flag != "" && flag != "true" && flag != "false" {
+		return nil, fmt.Errorf("opção de dados de pagamento inválida")
+	}
 	return s.clientOrderDocument(ctx, oid, cid, q, nil)
 }
 
 type SelectedDocumentRequest struct {
-	ItemIDs []string `json:"item_ids"`
+	ItemIDs            []string `json:"item_ids"`
+	IncludePaymentData bool     `json:"include_payment_data,omitempty"`
 }
 
 // Selection is an administrative read. It must not affect saved pricing,
@@ -250,7 +260,11 @@ func (s Service) ClientSelectedOrderDocument(ctx context.Context, oid, cid strin
 		}
 		selected[id] = true
 	}
-	return s.clientOrderDocument(ctx, oid, cid, nil, selected)
+	q := map[string]string{}
+	if in.IncludePaymentData {
+		q["include_payment_data"] = "true"
+	}
+	return s.clientOrderDocument(ctx, oid, cid, q, selected)
 }
 
 func (s Service) clientOrderDocument(ctx context.Context, oid, cid string, q map[string]string, selected map[string]bool) (Record, error) {
@@ -267,6 +281,12 @@ func (s Service) clientOrderDocument(ctx context.Context, oid, cid string, q map
 	}
 	if client == nil || o == nil {
 		return nil, fmt.Errorf("cliente ou pedido não encontrado")
+	}
+	if err = operationAvailable(client); err != nil {
+		return nil, err
+	}
+	if err = operationAvailable(o); err != nil {
+		return nil, err
 	}
 	rows, err := s.clientOrderRows(ctx, oid, cid)
 	if err != nil {
@@ -292,6 +312,8 @@ func (s Service) clientOrderDocument(ctx context.Context, oid, cid string, q map
 	prices := s.prices(ctx)
 	descriptions := map[string]string{}
 	items := []Record{}
+	includePayment := q["include_payment_data"] == "true"
+	brands := paymentBrandResolver{s: s, products: map[string]string{}, brands: map[string]string{}}
 	var total int64
 	for _, r := range rows {
 		if selected != nil && !selected[str(r, "id")] {
@@ -312,8 +334,15 @@ func (s Service) clientOrderDocument(ctx context.Context, oid, cid string, q map
 			return nil, err
 		}
 		// Administrative exports can show the original bases; public QR cannot.
-		for _, key := range []string{"value_cents", "cost_price_cents", "spread_percent", "use_csv_price", "sale_base_cents", "sale_base_source"} {
+		for _, key := range []string{"value_cents", "cost_price_cents", "spread_percent", "use_csv_price", "sale_base_cents", "sale_base_source", "manual_cost", "manual_sale"} {
 			item[key] = priced[key]
+		}
+		if includePayment {
+			name, err := brands.name(ctx, priced)
+			if err != nil {
+				return nil, err
+			}
+			item["brand_name"] = name
 		}
 		total += cents(item, "sale_price_cents")
 		items = append(items, item)
@@ -328,6 +357,11 @@ func (s Service) clientOrderDocument(ctx context.Context, oid, cid string, q map
 	}
 	if selected != nil {
 		doc["export_scope"] = "selected"
+	}
+	if includePayment {
+		if err = addPaymentAllocations(doc); err != nil {
+			return nil, err
+		}
 	}
 	return doc, nil
 }

@@ -8,6 +8,10 @@ import { ManualAdminComponent } from './manual-admin.component';
 import { ManualOrdersService, ManualRecord } from '../../../core/services/manual-orders.service';
 import { ProductService } from '../../../core/services/product.service';
 import { ManualItemDialogData } from './manual-item-edit-dialog.component';
+import { WebSpreadsheetComponent } from '../../../shared/components/web-spreadsheet/web-spreadsheet.component';
+import { CustomerMergeDialogComponent } from './customer-merge-dialog.component';
+import { ManualItemCreateDialogComponent } from './manual-item-create-dialog.component';
+import { spreadsheetRowCount } from '../../../shared/components/web-spreadsheet/web-spreadsheet.model';
 
 describe('ManualAdminComponent', () => {
   let component: ManualAdminComponent;
@@ -20,7 +24,7 @@ describe('ManualAdminComponent', () => {
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
     await TestBed.configureTestingModule({
-      declarations: [ManualAdminComponent], imports: [CommonModule, FormsModule],
+      declarations: [ManualAdminComponent, WebSpreadsheetComponent], imports: [CommonModule, FormsModule],
       providers: [
         { provide: ManualOrdersService, useValue: api },
         { provide: MatDialog, useValue: dialog },
@@ -38,6 +42,37 @@ describe('ManualAdminComponent', () => {
     expect(text).toContain('Telefone / WhatsApp'); expect(text).toContain('Logradouro');
     expect(component.customer?.status).toBe('draft');
   });
+  it('selects customers independently from item exports and retains selection across filters and pagination', () => {
+    const first = { id: 'c1', name: 'MARIA' } as ManualRecord, second = { id: 'c2', name: 'ANA' } as ManualRecord;
+    component.rows = [first]; fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector('.customer-checkbox') as HTMLInputElement; checkbox.click(); fixture.detectChanges();
+    expect(component.selectedCustomerCount).toBe(1); expect(component.exportSelectionCount).toBe(0);
+    component.filters['name'] = 'ANA'; component.load(); component.rows = [second]; component.toggleLoadedCustomers(true);
+    expect(component.selectedCustomerCount).toBe(2); expect(component.isCustomerSelected(first)).toBeTrue();
+    component.toggleLoadedCustomers(false); expect(component.selectedCustomerCount).toBe(1); expect(component.isCustomerSelected(first)).toBeTrue();
+    component.clearCustomerSelection(); expect(component.selectedCustomerCount).toBe(0);
+  });
+  it('enables adding for one customer and merging for two and supplies their identities to separate dialogs', () => {
+    const first = { id: 'c1', name: 'MARIA' } as ManualRecord, second = { id: 'c2', name: 'ANA' } as ManualRecord;
+    component.mergeCustomers(); component.addCustomerItem(); expect(dialog.open).not.toHaveBeenCalled();
+    component.toggleCustomer(first, true); component.addCustomerItem();
+    expect(dialog.open).toHaveBeenCalledWith(ManualItemCreateDialogComponent, jasmine.objectContaining({ data: { client: first, orderId: '' } }));
+    dialog.open.calls.reset(); component.toggleCustomer(second, true); component.addCustomerItem(); expect(dialog.open).not.toHaveBeenCalled();
+    component.mergeCustomers(); expect(dialog.open).toHaveBeenCalledWith(CustomerMergeDialogComponent, jasmine.objectContaining({ data: { clients: [first, second], operationId: undefined } }));
+  });
+  it('prevents selecting customers in a pending merge and exposes a resumable operation', () => {
+    const locked = { id: 'c1', name: 'MARIA', merge_operation_id: 'job1' } as ManualRecord;
+    component.rows = [locked]; component.toggleLoadedCustomers(true); expect(component.selectedCustomerCount).toBe(0);
+    fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Retomar unificação');
+    component.mergeCustomers('job1'); expect(dialog.open).toHaveBeenCalledWith(CustomerMergeDialogComponent, jasmine.objectContaining({ data: { clients: [], operationId: 'job1' } }));
+  });
+  it('refreshes the survivor after a completed merge and clears stale sheet and selections', () => {
+    const open = spyOn(component, 'openCustomer');
+    component.toggleCustomer({ id: 'c1' } as ManualRecord, true); component.toggleCustomer({ id: 'c2' } as ManualRecord, true);
+    dialog.open.and.returnValue({ afterClosed: () => of({ refresh: true, completed: true, targetId: 'c1' }) } as any);
+    component.mergeCustomers(); expect(open).toHaveBeenCalledWith('c1'); expect(component.selectedCustomerCount).toBe(0);
+    expect(component.message).toContain('Pedidos unificados');
+  });
   it('requires explicit selection of existing customers and rejects CSV errors', () => {
     component.preview = { already_imported: false,
       preview: { total_rows: 2, rows: [], clients: ['MARIA'], errors: [], repeated_rows: 1 },
@@ -47,11 +82,12 @@ describe('ManualAdminComponent', () => {
     expect(component.ready).toBeFalse();
   });
   it('saves a customer through the manual endpoint without checkout data', () => {
-    component.customer = { id: 'c1', name: 'MARIA', phone: '31999999999', neighborhood: 'CENTRO', status: 'draft' } as ManualRecord;
+    component.customer = { id: 'c1', name: 'MARIA', phone: '31999999999', neighborhood: 'CENTRO', status: 'draft', referral_name: 'João' } as ManualRecord;
     api.request.and.returnValue(of(component.customer)); component.saveCustomer();
     const call = api.request.calls.allArgs().find(args => args[0] === 'PATCH');
     expect(call?.[1]).toBe('/customers-manual/c1');
     expect((call?.[2] as Record<string, string>)['neighborhood']).toBe('CENTRO');
+    expect((call?.[2] as Record<string, string>)['referral_name']).toBe('João');
     expect((call?.[2] as Record<string, string>)['status']).toBe('draft');
   });
   it('does not submit an invalid CSV', () => {
@@ -240,6 +276,12 @@ describe('ManualAdminComponent', () => {
     component.togglePricing(item, false); expect(component.pricingDraftCount).toBe(0);
     expect(component.previewSale(item)).toBe(13000);
   });
+  it('preserves the sale adjustment from Conferencias Manual when previewing a CSV base change', () => {
+    const item = { id: 'i1', order_id: 'o1', cost_price_cents: 1000, value_cents: 2000, spread_percent: 30, sale_price_cents: 0, manual_sale: true, use_csv_price: false } as ManualRecord;
+    expect(component.previewSale(item)).toBe(0);
+    component.togglePricing(item, true); expect(component.previewSale(item)).toBe(0);
+    item.sale_price_cents = 2500; expect(component.previewSale(item)).toBe(2500);
+  });
   it('marks all filtered units including unloaded pages and saves versioned batches', () => {
     component.customer = { id: 'c1' } as ManualRecord;
     const items = Array.from({ length: 101 }, (_, index) => ({ id: `i${index}`, order_id: 'o1', revision: index, use_csv_price: false } as ManualRecord));
@@ -382,6 +424,123 @@ describe('ManualAdminComponent', () => {
     expect(component.exportPdfLayout).toBe('normal'); expect(select.disabled).toBeFalse();
     expect(Array.from(select.options).map(option => option.text)).toEqual(['Normal', 'A4']);
     component.exportFormat = 'csv'; fixture.detectChanges(); await fixture.whenStable(); expect(select.disabled).toBeTrue();
+  });
+  it('offers Web planilha and renders one replaceable card without download or new windows', async () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.clientFilters['order_id'] = 'o1'; component.exportFormat = 'WEB_SPREADSHEET';
+    const download = spyOn(HTMLAnchorElement.prototype, 'click'), open = spyOn(window, 'open');
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [{ code: '001', cost_price_cents: 2390, value_cents: 2490, sale_price_cents: 3346 }] }));
+    component.exportClientOrder(); fixture.detectChanges(); await fixture.whenStable();
+    expect(component.webSpreadsheet!.summary.count).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('app-web-spreadsheet').length).toBe(1);
+    const select = fixture.nativeElement.querySelector('select[aria-label="Modelo do PDF"]') as HTMLSelectElement;
+    expect(select.disabled).toBeTrue(); expect(select.selectedOptions[0].text).toBe('Não aplicável');
+    expect(download).not.toHaveBeenCalled(); expect(open).not.toHaveBeenCalled();
+    api.request.and.returnValue(of({ order_name: 'OUTRO', items: [{ code: '002', sale_price_cents: 777 }] }));
+    component.exportClientOrder(); fixture.detectChanges();
+    expect(component.webSpreadsheet!.rows[0][0]).toBe('OUTRO');
+    expect(component.webSpreadsheet!.summary.saleCents).toBe(777);
+    expect(fixture.nativeElement.querySelectorAll('app-web-spreadsheet').length).toBe(1);
+  });
+  it('offers Web planilha pagamento and renders the nine payment columns without downloads or duplicated totals', async () => {
+    component.customer = { id: 'c1', name: 'MARIA' } as ManualRecord; component.clientFilters['order_id'] = 'o1'; component.exportFormat = 'WEB_SPREADSHEET_PAYMENT';
+    const download = spyOn(HTMLAnchorElement.prototype, 'click'), open = spyOn(window, 'open');
+    api.request.calls.reset(); api.request.and.returnValue(of({ customer_name: 'MARIA', order_name: 'VER5', installments: 3, total_sale_price_cents: 12000, payment_data_included: true,
+      installment_schedule: [{ number: 1, amount_cents: 4000, due_date: '2027-01-10' }, { number: 2, amount_cents: 4000, due_date: '2027-02-10' }, { number: 3, amount_cents: 4000, due_date: '2027-03-10' }],
+      items: [{ code: '004703', barcode: '7900461004704', brand_name: 'Marca A', sale_price_cents: 12000, payment_allocation: { base_cents: 4000, extra_cents: 0, extra_start: 0 } }] }));
+    component.exportClientOrder(); fixture.detectChanges(); await fixture.whenStable();
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1/clients/c1/document', undefined, { include_payment_data: 'true' });
+    const grid = fixture.nativeElement.querySelector('app-web-spreadsheet') as HTMLElement;
+    expect(grid.textContent).toContain('Planilha de pagamento do pedido'); expect(grid.textContent).toContain('10/01/2027');
+    expect(Array.from(grid.querySelectorAll('.field-names th')).slice(1).map(cell => cell.textContent!.trim())).toEqual(['Cliente', 'N° NF', 'Marca', 'Custo', 'Parcela', 'Data', 'Situacao', 'Conta', 'Valor Real']);
+    expect(grid.querySelectorAll('tbody tr').length).toBe(3); expect(grid.querySelectorAll('tbody input').length).toBe(0);
+    const rows = Array.from(grid.querySelectorAll('tbody tr')).map(row => Array.from(row.querySelectorAll('td')).map(cell => cell.textContent!.trim()));
+    expect(rows.map(row => row[1])).toEqual(['7900461004704', '7900461004704', '7900461004704']);
+    expect(rows.map(row => row[4])).toEqual(['1° PARCELA', '2° PARCELA', '3° PARCELA']);
+    expect(rows.every(row => /40,00/.test(row[3]) && row[3] === row[8] && row[7] === '')).toBeTrue();
+    expect(grid.querySelector('.summary')!.textContent!.match(/120,00/g)!.length).toBe(2);
+    const model = fixture.nativeElement.querySelector('select[aria-label="Modelo do PDF"]') as HTMLSelectElement;
+    expect(model.disabled).toBeTrue(); expect(model.selectedOptions[0].text).toBe('Não aplicável');
+    expect(download).not.toHaveBeenCalled(); expect(open).not.toHaveBeenCalled();
+    // The standard Web planilha uses the same single card and its original schema.
+    component.exportFormat = 'WEB_SPREADSHEET'; api.request.calls.reset();
+    component.exportClientOrder(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-web-spreadsheet').length).toBe(1);
+    expect(grid.textContent).toContain('Planilha de exportação do pedido');
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1/clients/c1/document', undefined, {});
+  });
+  it('uses the exact hidden selected unit IDs in payment export requests', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportScope = 'selected'; component.exportFormat = 'WEB_SPREADSHEET_PAYMENT';
+    component.toggleExportItem({ id: 'i1', order_id: 'o2' } as ManualRecord, true); component.clientItems = [];
+    api.request.calls.reset(); api.request.and.returnValue(of({ customer_name: 'MARIA', order_name: 'VER5', installments: 1, payment_data_included: true,
+      installment_schedule: [{ number: 1, amount_cents: 100, due_date: '' }], items: [{ code: '001', sale_price_cents: 100, payment_allocation: { base_cents: 100, extra_cents: 0, extra_start: 0 } }] }));
+    component.exportClientOrder();
+    expect(api.request).toHaveBeenCalledOnceWith('POST', '/orders-manual/o2/clients/c1/document', { item_ids: ['i1'], include_payment_data: true });
+    expect(spreadsheetRowCount(component.webSpreadsheet!)).toBe(1); expect(component.exportSelectionCount).toBe(1);
+  });
+  it('requires authoritative payment metadata and preserves the last successful sheet on errors', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.clientFilters['order_id'] = 'o1'; component.exportFormat = 'WEB_SPREADSHEET';
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [{ code: '001', sale_price_cents: 100 }] })); component.exportClientOrder();
+    const previous = component.webSpreadsheet;
+    component.exportFormat = 'WEB_SPREADSHEET_PAYMENT'; component.exportClientOrder();
+    expect(component.webSpreadsheet).toBe(previous); expect(component.error).toContain('pagamento indisponíveis'); expect(component.loading).toBeFalse(); expect(component.exporting).toBeFalse();
+  });
+  it('replaces a payment sheet with an empty state when a new export has no matching items', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportFormat = 'WEB_SPREADSHEET_PAYMENT'; component.clientFilters['order_id'] = 'o1';
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [] })); component.exportClientOrder();
+    expect(spreadsheetRowCount(component.webSpreadsheet!)).toBe(0); expect(component.webSpreadsheet!.title).toContain('pagamento'); expect(component.error).toBe('');
+  });
+  it('uses applied filters across all orders rather than the visible list or unapplied edits', () => {
+    component.customer = { id: 'c1' } as ManualRecord;
+    component.clientFilters = { code: '001', checked: 'true' }; component.applyClientFilters();
+    component.clientFilters['code'] = 'unapplied'; component.clientItems = [];
+    component.exportScope = 'filtered'; component.exportFormat = 'WEB_SPREADSHEET';
+    api.request.calls.reset(); api.request.and.callFake((_method: string, path: string) => of(path.endsWith('order-options')
+      ? { orders: [{ order_id: 'o1' }, { order_id: 'o2' }] }
+      : { order_name: path, items: [{ code: '001', sale_price_cents: 100 }] }) as any);
+    component.exportClientOrder();
+    expect(component.webSpreadsheet!.rows.length).toBe(2);
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o1/clients/c1/document', undefined, { code: '001', checked: 'true' });
+    expect(api.request).toHaveBeenCalledWith('GET', '/orders-manual/o2/clients/c1/document', undefined, { code: '001', checked: 'true' });
+  });
+  it('exports hidden selected units in Web planilha and preserves the operational selection', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportScope = 'selected'; component.exportFormat = 'WEB_SPREADSHEET';
+    component.toggleExportItem({ order_id: 'o1', id: 'i1' } as ManualRecord, true);
+    component.toggleExportItem({ order_id: 'o2', id: 'i2' } as ManualRecord, true);
+    component.clientItems = []; component.clientFilters['order_id'] = 'other';
+    api.request.calls.reset(); api.request.and.returnValue(of({ order_name: 'VER5', items: [{ code: 'selected', sale_price_cents: 123 }] }));
+    component.exportClientOrder();
+    expect(api.request).toHaveBeenCalledWith('POST', '/orders-manual/o1/clients/c1/document', { item_ids: ['i1'] });
+    expect(api.request).toHaveBeenCalledWith('POST', '/orders-manual/o2/clients/c1/document', { item_ids: ['i2'] });
+    expect(component.webSpreadsheet!.rows.length).toBe(2); expect(component.exportSelectionCount).toBe(2);
+  });
+  it('replaces old results with a zero-total empty state and handles a customer without orders', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportFormat = 'WEB_SPREADSHEET'; component.clientFilters['order_id'] = 'o1';
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [{ code: 'old', sale_price_cents: 123 }] })); component.exportClientOrder();
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [] })); component.exportClientOrder();
+    expect(component.webSpreadsheet!.rows).toEqual([]); expect(component.webSpreadsheet!.summary.saleCents).toBe(0);
+    component.clientFilters['order_id'] = ''; api.request.and.returnValue(of({ orders: [] })); component.exportClientOrder();
+    expect(component.webSpreadsheet!.rows).toEqual([]); expect(component.error).toBe('');
+  });
+  it('shows loading and ignores export responses after closing or switching the customer', () => {
+    const result = new Subject<any>();
+    component.customer = { id: 'c1' } as ManualRecord; component.exportFormat = 'WEB_SPREADSHEET'; component.clientFilters['order_id'] = 'o1';
+    api.request.and.returnValue(result); component.exportClientOrder();
+    expect(component.exporting).toBeTrue(); expect(component.loading).toBeTrue();
+    component.closeCustomer(); result.next({ order_name: 'old', items: [{ code: 'old' }] }); result.complete();
+    expect(component.webSpreadsheet).toBeUndefined(); expect(component.exporting).toBeFalse(); expect(component.loading).toBeFalse();
+  });
+  it('handles the server empty-order response without masking other server errors', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportFormat = 'WEB_SPREADSHEET'; component.clientFilters['order_id'] = 'o1';
+    api.request.and.returnValue(throwError(() => ({ error: { message: 'pedido sem itens para este cliente' } })));
+    component.exportClientOrder(); expect(component.webSpreadsheet!.rows).toEqual([]); expect(component.error).toBe('');
+  });
+  it('reports export failures and releases loading without discarding the last successful sheet', () => {
+    component.customer = { id: 'c1' } as ManualRecord; component.exportFormat = 'WEB_SPREADSHEET'; component.clientFilters['order_id'] = 'o1';
+    api.request.and.returnValue(of({ order_name: 'VER5', items: [{ code: 'saved' }] })); component.exportClientOrder();
+    const previous = component.webSpreadsheet;
+    api.request.and.returnValue(throwError(() => new Error('Falha de rede'))); component.exportClientOrder();
+    expect(component.webSpreadsheet).toBe(previous); expect(component.error).toBe('Falha de rede');
+    expect(component.exporting).toBeFalse(); expect(component.loading).toBeFalse();
   });
   it('saves the customer date and a boolean fixed-day flag with its revision', () => {
     component.customer = { id:'c1',name:'MARIA',status:'draft',revision:3,installment_start_date:'2026-11-20',fixed_due_day:true } as ManualRecord;

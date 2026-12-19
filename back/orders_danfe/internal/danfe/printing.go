@@ -32,8 +32,11 @@ func (p *pricing) receiptFields(r Record) (Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	barcode := ""
+	barcode := str(r, "barcode")
 	for _, note := range records(priced["invoices"]) {
+		if barcode != "" {
+			break
+		}
 		if str(note, "invoice_key") != str(priced, "price_invoice_key") {
 			continue
 		}
@@ -492,6 +495,7 @@ func (s Service) PreparePrint(ctx context.Context, vid string, in Record, user s
 	if e != nil {
 		return nil, e
 	}
+	orderCondition.Item["revision"] = orderCondition.Revision + 1
 	if str(in, "transport") != "mock" && str(in, "transport") != "windows" && str(in, "transport") != "usb" {
 		return nil, fmt.Errorf("transporte inválido")
 	}
@@ -706,6 +710,9 @@ func (s Service) receiptItem(ctx context.Context, r Record, prices *pricing, des
 	item := safePrintItem(r)
 	vk := variant(str(r, "code"), str(r, "size"), str(r, "color"))
 	desc, ok := descriptions[vk]
+	if manual := str(r, "description"); str(r, "source") == "manual_entry" && manual != "" {
+		desc, ok = manual, true
+	}
 	if !ok {
 		notes, er := s.invoiceMatches(ctx, r)
 		if er != nil {

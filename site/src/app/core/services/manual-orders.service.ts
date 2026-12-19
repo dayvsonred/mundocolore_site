@@ -18,6 +18,8 @@ export interface ManualRecord {
   filename: string;
   created_at: string;
   phone: string;
+  cpf?: string;
+  referral_name?: string;
   email: string;
   postal_code: string;
   street: string;
@@ -28,10 +30,13 @@ export interface ManualRecord {
   state: string;
   notes: string;
   client_id: string;
+  merge_operation_id?: string;
+  merged_into?: string;
   client_name: string;
   order_id: string;
   order_name: string;
   code: string;
+  barcode?: string;
   color: string;
   size: string;
   value_cents: number;
@@ -40,6 +45,10 @@ export interface ManualRecord {
   sale_base_source?: string;
   cost_price_cents?: number;
   sale_price_cents?: number;
+  manual_cost?: boolean;
+  manual_sale?: boolean;
+  brand_name?: string;
+  payment_allocation?: { base_cents: number; extra_cents: number; extra_start: number };
   spread_percent?: number;
   price_source?: string;
   price_invoice_key?: string;
@@ -86,6 +95,7 @@ export interface ManualOrderDocument {
   installment_start_date?: string;
   fixed_due_day?: boolean;
   installment_schedule?: InstallmentEntry[];
+  payment_data_included?: boolean;
 }
 export interface ManualItemEdit {
   code: string;
@@ -108,6 +118,29 @@ export interface ImportPreview {
   already_imported: boolean;
   row_count?: number;
   item_count?: number;
+}
+export interface CustomerMergeSettings {
+  client_id: string; client_name: string; installments: number; installment_start_date: string; fixed_due_day: boolean;
+}
+export interface CustomerMergePreview {
+  preview_token: string;
+  item_count: number;
+  clients: { id: string; name: string; item_count: number }[];
+  orders: { order_id: string; order_name: string; item_count: number; settings: CustomerMergeSettings }[];
+  conflicts: { order_id: string; order_name: string; options: CustomerMergeSettings[]; resolved: boolean }[];
+}
+export interface CustomerMergeJob {
+  id: string; target_id: string; status: 'processing' | 'complete'; moved_count: number; position: number;
+  orders: { order_id: string; order_name: string }[];
+}
+export interface ManualItemCreateRequest {
+  code: string; color: string; size: string; description: string; barcode: string; notes: string;
+  quantity: number; value_cents: number; use_csv_price: boolean; price_mode: 'automatic' | 'manual';
+  cost_price_cents?: number; spread_percent?: number;
+  dry_run: boolean; preview_token?: string; request_id: string;
+}
+export interface ManualItemCreatePreview {
+  item: ManualRecord; item_count: number; total_sale_price_cents: number; preview_token: string;
 }
 
 @Injectable({ providedIn: 'root' })

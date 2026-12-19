@@ -36,6 +36,14 @@ func HandleRequest(ctx context.Context, req events.APIGatewayProxyRequest) (even
 		return response(200, Record{}), nil
 	}
 	publicPath := strings.TrimPrefix(strings.Trim(req.Path, "/"), "prod/")
+	if req.HTTPMethod == "POST" && publicPath == "public-customer-registrations" {
+		sess, err := session.NewSession(&aws.Config{Region: aws.String(env("AWS_REGION", "sa-east-1"))})
+		if err != nil {
+			return response(503, Record{"message": "cadastro indisponível"}), nil
+		}
+		s := Service{DB: DynamoStore{DB: dynamodb.New(sess)}, Customers: env("MANUAL_CUSTOMERS_TABLE_NAME", "mundocolore-customers-manual")}
+		return Serve(ctx, s, req, ""), nil
+	}
 	if req.HTTPMethod == "GET" && len(strings.Split(publicPath, "/")) == 2 && strings.HasPrefix(publicPath, "public-orders/") {
 		sess, e := session.NewSession(&aws.Config{Region: aws.String(env("AWS_REGION", "sa-east-1"))})
 		if e != nil {
@@ -131,9 +139,36 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 	if p[0] == "printing" || p[0] == "public-orders" {
 		return printingRoute(ctx, s, req, p, q, body, user, limit)
 	}
+	if p[0] == "public-customer-registrations" || p[0] == "external-registrations" {
+		return externalRegistrationRoute(ctx, s, req, p, q, body, user, limit)
+	}
 	var result Record
 	var err error
 	matched := false
+	if req.HTTPMethod == "POST" && len(p) == 2 && p[0] == "customers-manual" && p[1] == "merge" {
+		var input MergeCustomersRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if len(body) > 32000 || decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.MergeCustomers(ctx, input, user)
+		matched = true
+	}
+	if len(p) == 3 && p[0] == "customers-manual" && p[1] == "merge" && (req.HTTPMethod == "GET" || req.HTTPMethod == "POST") {
+		result, err = s.CustomerMerge(ctx, p[2], user, req.HTTPMethod == "POST")
+		matched = true
+	}
+	if req.HTTPMethod == "POST" && len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "items" {
+		var input ManualItemCreateRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if len(body) > 16000 || decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.AddManualItems(ctx, p[1], p[3], input, user)
+		matched = true
+	}
 	if req.HTTPMethod == "POST" && len(p) == 5 && p[0] == "orders-manual" && p[2] == "clients" && p[4] == "document" {
 		var input SelectedDocumentRequest
 		decoder := json.NewDecoder(bytes.NewReader(body))
@@ -146,6 +181,9 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 	}
 	if req.HTTPMethod == "GET" {
 		switch {
+		case len(p) == 3 && p[0] == "orders-manual" && p[2] == "conference":
+			result, err = s.Conference(ctx, p[1], q, limit)
+			matched = true
 		case len(p) == 4 && p[0] == "orders-manual" && p[1] == "clients" && p[3] == "order-options":
 			result, err = s.ClientOrderOptions(ctx, p[2])
 			matched = true
@@ -177,6 +215,16 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 			result, err = s.Detail(ctx, p[0], p[1], q, limit)
 			matched = true
 		}
+	}
+	if req.HTTPMethod == "PATCH" && len(p) == 3 && p[0] == "orders-manual" && p[2] == "conference" {
+		var input ConferenceSaveRequest
+		decoder := json.NewDecoder(bytes.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if len(body) > 200000 || decoder.Decode(&input) != nil || decoder.Decode(new(interface{})) != io.EOF {
+			return response(400, Record{"message": "JSON inválido ou campos não permitidos"})
+		}
+		result, err = s.SaveConference(ctx, p[1], input, user)
+		matched = true
 	}
 	if len(p) == 3 && p[0] == "orders-manual" && p[2] == "installment-dates" && (req.HTTPMethod == "PATCH" || req.HTTPMethod == "POST") {
 		decoder := json.NewDecoder(bytes.NewReader(body))

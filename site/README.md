@@ -1,6 +1,18 @@
 # front_sorte_angular
 Front sorteios Angular.
 
+## Indicação no cadastro externo
+
+Em `/cadastro-cliente-externo`, o campo opcional **Indicação** aceita o nome livre
+de quem indicou a cliente, com até 200 caracteres. O envio usa `referral_name`,
+remove espaços nas extremidades e mantém compatibilidade com formulários antigos.
+A indicação aparece na conferência de preenchimentos externos e pode ser
+incorporada ao cadastro manual pelos campos aprovados pela equipe. Também fica
+disponível para consulta e edição no cadastro da cliente.
+
+Publicar primeiro o backend `back/orders_danfe`, depois o frontend, pois a API
+anterior rejeita campos desconhecidos. Não é necessária migração do DynamoDB.
+
 ## Pedidos manuais
 
 Ao abrir um pedido em `/minha-conta/pedidos-manuais`, os filtros acima da tabela
@@ -99,6 +111,42 @@ formato impresso é `1ª R$ 264,33  - 10/11/2026`. No A4, as parcelas ficam em u
 única coluna, uma abaixo da outra e alinhadas à esquerda. Sem datas, mantém o formato
 anterior. Totais selecionados continuam limitados às unidades marcadas. Atualize
 os documentos abertos no app de etiquetas após alterar as datas no site.
+
+## Conferencias Manual
+
+O menu administrativo **Conferencias Manual**, depois de **Notas DANFE**, abre
+`/minha-conta/conferencias-manual`. A página consulta todas as páginas dos pedidos
+antes de exibir os totais e começa filtrada em **Somente bipados**. Permite filtrar
+pedido, cliente, roupa, cor, tamanho, conferência, uso do CSV, ajustes manuais e
+intervalos de custo/venda. O rodapé soma todos os resultados dos filtros, não
+somente as 100 peças da página visível. Lucro bruto = venda menos custo.
+
+Tabela e modo planilha usam as mesmas células editáveis. É possível colar uma
+coluna de custo/venda ou duas colunas a partir de custo, inclusive continuando
+nas páginas seguintes. A colagem é validada por inteiro antes de aplicar. O botão
+de restauração remove ambos os ajustes manuais e usa as regras atuais do pedido.
+Se a venda continuar automática, editar o custo recalcula a venda; com “usar
+valor planilha” ativo, a base da venda continua sendo o CSV, inclusive zero.
+
+**Salvar conferência e pedidos** exige um motivo e atualiza também os preços
+dos pedidos manuais. Registra as peças dos filtros ainda não conferidas e todas
+as alterações locais, inclusive as ocultadas depois por outro filtro. O salvamento
+usa lotes de até 40 unidades com versões e auditoria. Se um lote falhar, os lotes
+já concluídos são informados e os demais ajustes continuam na tela. Conflitos
+exigem recarregar; é possível exportar os ajustes para referência antes disso.
+Bipagens e comprovantes históricos são preservados. Preços com impressão
+pendente não podem ser alterados. A inclusão usa o fluxo existente de adicionar
+peças reais a um cliente/pedido; novas unidades começam como não bipadas.
+
+O Excel `.xlsx` e a cópia para Excel permitem todos os pedidos, os filtros ou os
+selecionados, com totais do mesmo escopo. O arquivo tem fórmulas de lucro e totais,
+valores monetários numéricos e uma aba de resumo; códigos permanecem texto.
+Exportações com ajustes ainda não salvos são identificadas como rascunho.
+“A receber” e “a pagar” não descontam pagamentos realizados ou despesas.
+
+Publique a Lambda `orders_danfe` antes do frontend. Não é necessária nova tabela
+ou índice DynamoDB. Verificação: `npm run test:manual` e
+`npm run build -- --configuration production`.
 
 ## Deploy AWS
 

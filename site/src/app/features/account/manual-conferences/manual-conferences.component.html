@@ -1,0 +1,113 @@
+<section class="conference-page">
+  <header class="page-heading">
+    <div><span class="eyebrow">CONFERÊNCIA FINANCEIRA</span><h1>Conferencias Manual</h1><p>Confira as peças, ajuste os valores e acompanhe os totais dos pedidos manuais.</p></div>
+    <button type="button" (click)="load()" [disabled]="busy">Recarregar pedidos</button>
+  </header>
+
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="message" role="status" *ngIf="message">{{ message }}</p>
+  <p class="notice" *ngIf="stale">Os dados foram alterados por outra operação. Recarregue os pedidos antes de salvar novamente. Você pode exportar os ajustes da tela para referência.</p>
+  <div class="loading" role="status" aria-live="polite" *ngIf="busy"><span class="spinner" aria-hidden="true"></span>{{ progress }}</div>
+
+  <ng-container *ngIf="ready">
+    <form class="panel filters" (ngSubmit)="applyFilters()" aria-label="Filtros da conferência">
+      <div class="panel-heading"><h2>Filtrar peças</h2><span>Os filtros consideram todos os pedidos carregados.</span></div>
+      <div class="filter-grid">
+        <label class="wide">Pedido<select name="order" [(ngModel)]="filters.order" [disabled]="busy"><option value="">Todos os pedidos</option><option *ngFor="let order of orders" [value]="order.id">{{ order.name }} · {{ order.brand }} / {{ order.collection }}</option></select></label>
+        <label>Cliente<input name="client" [(ngModel)]="filters.client" maxlength="200" placeholder="Buscar pelo nome" [disabled]="busy"></label>
+        <label>Código da roupa<input name="code" [(ngModel)]="filters.code" maxlength="200" [disabled]="busy"></label>
+        <label>Cor<input name="color" [(ngModel)]="filters.color" maxlength="200" [disabled]="busy"></label>
+        <label>Tamanho<input name="size" [(ngModel)]="filters.size" maxlength="30" [disabled]="busy"></label>
+        <label>Conferência<select name="checked" [(ngModel)]="filters.checked" [disabled]="busy"><option value="true">Somente bipados</option><option value="false">Não bipados</option><option value="">Todos</option></select></label>
+        <label>Usar valor planilha<select name="csv" [(ngModel)]="filters.csv" [disabled]="busy"><option value="">Todos</option><option value="true">Sim</option><option value="false">Não</option></select></label>
+        <label>Ajustes de preço<select name="adjusted" [(ngModel)]="filters.adjusted" [disabled]="busy"><option value="">Todos</option><option value="true">Com ajuste manual</option><option value="false">Sem ajuste manual</option></select></label>
+        <fieldset><legend>Custo (R$)</legend><div class="range"><label>Mínimo<input name="costMin" inputmode="decimal" [(ngModel)]="filters.costMin" placeholder="0,00" [disabled]="busy"></label><label>Máximo<input name="costMax" inputmode="decimal" [(ngModel)]="filters.costMax" placeholder="Sem limite" [disabled]="busy"></label></div></fieldset>
+        <fieldset><legend>Venda (R$)</legend><div class="range"><label>Mínimo<input name="saleMin" inputmode="decimal" [(ngModel)]="filters.saleMin" placeholder="0,00" [disabled]="busy"></label><label>Máximo<input name="saleMax" inputmode="decimal" [(ngModel)]="filters.saleMax" placeholder="Sem limite" [disabled]="busy"></label></div></fieldset>
+      </div>
+      <p class="error" role="alert" *ngIf="filterError">{{ filterError }}</p>
+      <div class="actions"><button class="primary" type="submit" [disabled]="busy">Aplicar filtros</button><button type="button" (click)="clearFilters()" [disabled]="busy">Limpar filtros</button></div>
+    </form>
+
+    <div class="total-cards" aria-label="Totais dos filtros">
+      <article class="metric count"><span>Peças nos filtros</span><strong>{{ filteredRows.length | number }}</strong><small>{{ rows.length | number }} peças nos pedidos</small></article>
+      <article class="metric"><span>Total a receber</span><strong>{{ totals.valid ? (totals.sale / 100 | currency:'BRL') : '—' }}</strong><small>Soma dos valores de venda</small></article>
+      <article class="metric"><span>Total a pagar</span><strong>{{ totals.valid ? (totals.cost / 100 | currency:'BRL') : '—' }}</strong><small>Soma dos preços de custo</small></article>
+      <article class="metric profit" [class.loss]="totals.profit < 0"><span>Lucro bruto</span><strong>{{ totals.valid ? (totals.profit / 100 | currency:'BRL') : '—' }}</strong><small>Venda menos custo</small></article>
+    </div>
+    <p class="error" role="alert" *ngIf="!totals.valid">O total excede o limite de cálculo exato. Filtre por pedido antes de consultar ou exportar os totais.</p>
+
+    <section class="panel data-panel" [class.sheet-mode]="sheetMode" aria-label="Tabela da conferência">
+      <div class="panel-heading table-heading">
+        <div><h2>{{ sheetMode ? 'Planilha de conferência' : 'Peças dos pedidos' }}</h2><p>Edite o custo e a venda nas células. Os ajustes salvos também valem nos pedidos manuais.</p></div>
+        <div class="view-switch" aria-label="Modo de visualização"><button type="button" [class.active]="!sheetMode" [attr.aria-pressed]="!sheetMode" (click)="sheetMode = false">Tabela</button><button type="button" [class.active]="sheetMode" [attr.aria-pressed]="sheetMode" (click)="sheetMode = true">Abrir planilha</button></div>
+      </div>
+      <div class="table-toolbar">
+        <label>Ordenar por<select [(ngModel)]="sort" (ngModelChange)="refresh()" [disabled]="busy"><option value="client_name">Cliente</option><option value="order_name">Pedido</option><option value="code">Código</option><option value="cost_price_cents">Custo</option><option value="sale_price_cents">Venda</option><option value="profit">Lucro</option></select></label>
+        <button type="button" (click)="descending = !descending; refresh()" [disabled]="busy">{{ descending ? '↓ Decrescente' : '↑ Crescente' }}</button>
+        <span>{{ selected.size }} peça(s) selecionada(s)</span><button type="button" (click)="selected.clear()" [disabled]="busy || !selected.size">Limpar seleção</button>
+        <button type="button" class="add-button" (click)="openAdd()" [disabled]="busy || !!changed.size || !orders.length">{{ addOpen ? 'Fechar inclusão' : '+ Adicionar item' }}</button>
+      </div>
+
+      <div class="add-panel" *ngIf="addOpen">
+        <h3>Adicionar uma peça ao pedido</h3><p>A peça será cadastrada no pedido e começará como Não bipado.</p>
+        <div class="filter-grid">
+          <label>Pedido<select [(ngModel)]="addOrderId" [disabled]="busy"><option *ngFor="let order of orders" [value]="order.id">{{ order.name }}</option></select></label>
+          <label>Buscar outro cliente<input [(ngModel)]="customerQuery" placeholder="Nome ou telefone" (keyup.enter)="searchCustomers()" [disabled]="customerLoading || busy"></label>
+          <button type="button" (click)="searchCustomers()" [disabled]="customerLoading || busy">{{ customerLoading ? 'Buscando…' : 'Buscar clientes' }}</button>
+          <label>Cliente<select [(ngModel)]="customerId" [disabled]="customerLoading || busy"><option value="">Selecione o cliente</option><option *ngFor="let customer of customers" [value]="customer.id">{{ customer.name }}{{ customer.phone ? ' · ' + customer.phone : '' }} · {{ customer.id.slice(0, 8) }}</option></select></label>
+        </div>
+        <p class="notice" *ngIf="addError">{{ addError }}</p>
+        <button type="button" class="primary" (click)="addItem()" [disabled]="busy || !!changed.size || !customerId || !addOrderId">Informar a peça e conferir inclusão</button>
+      </div>
+
+      <p class="sheet-help" *ngIf="sheetMode">Use Tab para navegar pelas células. Cole uma coluna de valores em Custo ou Venda, ou duas colunas a partir de Custo. A colagem pode continuar nas próximas páginas. Lucro é calculado automaticamente.</p>
+      <div class="table-scroll" tabindex="0" aria-label="Peças, custos, vendas e lucros">
+        <table>
+          <thead>
+            <tr class="column-letters" *ngIf="sheetMode"><th *ngFor="let letter of letters">{{ letter }}</th></tr>
+            <tr class="field-headings">
+              <th><input type="checkbox" aria-label="Selecionar todas as peças dos filtros, incluindo outras páginas" [checked]="allSelected" [indeterminate]="someSelected" (change)="selectAll($any($event.target).checked)" [disabled]="busy"></th>
+              <th scope="col">Contador</th><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Código</th><th scope="col">Cor</th><th scope="col">Tamanho</th><th scope="col">Conferência</th><th scope="col">Preço de custo</th><th scope="col">Valor de venda</th><th scope="col">Lucro bruto</th><th scope="col">Valor planilha</th><th scope="col">Observações</th><th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of pageRows; let index = index; trackBy: trackRow" [class.changed]="changed.has(key(row))" [class.selected]="selected.has(key(row))" [class.invalid]="invalid.has(key(row))">
+              <td><input type="checkbox" [attr.aria-label]="'Selecionar ' + row.client_name + ', ' + row.code + ', item ' + (page * pageSize + index + 1)" [checked]="selected.has(key(row))" (change)="select(row, $any($event.target).checked)" [disabled]="busy"></td>
+              <th scope="row" class="row-number">{{ page * pageSize + index + 1 }}</th>
+              <td class="order-cell">{{ row.order_name }}</td><td class="client-cell">{{ row.client_name }}</td><td>{{ row.code }}</td><td>{{ row.color }}</td><td>{{ row.size }}</td>
+              <td><span class="badge" [class.checked]="row.bipado">{{ row.bipado ? 'Bipado' : 'Não bipado' }}</span><small *ngIf="row.bipado_at">{{ row.bipado_at | date:'dd/MM/yyyy HH:mm':'-0300' }}</small><small *ngIf="row.reservation_id">Impressão pendente</small></td>
+              <td class="money-cell"><input inputmode="decimal" [attr.aria-label]="'Preço de custo: ' + row.client_name + ', ' + row.code" [ngModel]="row.costText" (ngModelChange)="editMoney(row, 'cost', $event)" (blur)="finishMoney(row, 'cost')" (paste)="pasteMoney($event, page * pageSize + index, 'cost')" [attr.aria-invalid]="moneyError(row, 'cost')" [disabled]="busy || stale || !!row.reservation_id"><small class="adjustment" *ngIf="row.manual_cost">Custo manual</small><small class="input-error" *ngIf="moneyError(row, 'cost')">Informe um custo válido.</small></td>
+              <td class="money-cell"><input inputmode="decimal" [attr.aria-label]="'Valor de venda: ' + row.client_name + ', ' + row.code" [ngModel]="row.saleText" (ngModelChange)="editMoney(row, 'sale', $event)" (blur)="finishMoney(row, 'sale')" (paste)="pasteMoney($event, page * pageSize + index, 'sale')" [attr.aria-invalid]="moneyError(row, 'sale')" [disabled]="busy || stale || !!row.reservation_id"><small class="adjustment" *ngIf="row.manual_sale">Venda manual</small><small *ngIf="!row.manual_sale">Spread {{ row.spread_percent | number:'1.0-2' }}%</small><small class="input-error" *ngIf="moneyError(row, 'sale')">Informe uma venda válida.</small></td>
+              <td class="numeric" [class.negative]="row.sale_price_cents < row.cost_price_cents">{{ (row.sale_price_cents - row.cost_price_cents) / 100 | currency:'BRL' }}</td>
+              <td>{{ row.use_csv_price ? 'Sim' : 'Não' }}<small *ngIf="row.use_csv_price">CSV {{ row.value_cents / 100 | currency:'BRL' }}</small></td>
+              <td><input class="note-input" [attr.aria-label]="'Observação: ' + row.client_name + ', ' + row.code" [(ngModel)]="row.note" (ngModelChange)="touch(row)" maxlength="500" [disabled]="busy || stale" placeholder="Opcional"></td>
+              <td><button class="restore" type="button" (click)="restoreAutomatic(row)" [disabled]="busy || stale || !!row.reservation_id || (!row.manual_cost && !row.manual_sale)" title="Remover os ajustes de custo e venda e usar as regras atuais do pedido">Restaurar automático</button><small *ngIf="changed.has(key(row))">Não salvo</small><small *ngIf="!changed.has(key(row)) && row.saved_at">Salvo em {{ row.saved_at | date:'dd/MM HH:mm':'-0300' }}</small></td>
+            </tr>
+            <tr *ngIf="!filteredRows.length"><td colspan="14" class="empty">{{ rows.length ? 'Nenhuma peça encontrada. Ajuste os filtros para incluir os itens não bipados.' : 'Nenhuma peça cadastrada nos pedidos manuais.' }}</td></tr>
+          </tbody>
+          <tfoot><tr><th colspan="8">TOTAL DOS FILTROS · {{ filteredRows.length }} peças</th><td class="numeric">{{ totals.valid ? (totals.cost / 100 | currency:'BRL') : '—' }}</td><td class="numeric">{{ totals.valid ? (totals.sale / 100 | currency:'BRL') : '—' }}</td><td class="numeric" [class.negative]="totals.profit < 0">{{ totals.valid ? (totals.profit / 100 | currency:'BRL') : '—' }}</td><td colspan="3">Inclui todas as páginas</td></tr></tfoot>
+        </table>
+      </div>
+      <div class="pagination"><span>Página {{ page + 1 }} de {{ pageCount }} · até {{ pageSize }} peças por página</span><button type="button" (click)="page = page - 1" [disabled]="page === 0 || busy">Anterior</button><button type="button" (click)="page = page + 1" [disabled]="page + 1 >= pageCount || busy">Próxima</button></div>
+    </section>
+
+    <section class="panel save-panel" aria-label="Salvar conferência">
+      <div><h2>Salvar conferência</h2><p>{{ changed.size }} peça(s) com alterações locais · {{ pendingRows.length }} peça(s) para registrar.</p><small>Os ajustes de custo e venda também serão aplicados aos pedidos. Bipagens e comprovantes já emitidos são preservados. Itens com impressão pendente precisam ser resolvidos antes de ajustar preços.</small></div>
+      <label>Motivo / identificação da conferência<input [(ngModel)]="reason" maxlength="500" placeholder="Ex.: Conferência da coleção de verão" [disabled]="busy"></label>
+      <div class="actions"><button type="button" class="primary" (click)="save()" [disabled]="!canSave">{{ saving ? 'Salvando…' : 'Salvar conferência e pedidos' }}</button><button type="button" (click)="cancel()" [disabled]="busy || !changed.size">Cancelar alterações</button></div>
+      <p class="input-error" *ngIf="invalid.size">Corrija os valores inválidos antes de salvar ou exportar. Custo e venda aceitam zero e até duas casas decimais.</p>
+      <p class="notice" *ngIf="changed.size">As células destacadas ainda não foram salvas. Salve antes de adicionar outra peça.</p>
+    </section>
+
+    <section class="panel export-panel" aria-label="Exportar conferência">
+      <div><h2>Exportar conferência</h2><p>Excel e cópia usam o mesmo conjunto de peças e incluem os totais.</p></div>
+      <div class="actions">
+        <label>Peças para exportar<select [(ngModel)]="exportScope" [disabled]="busy || exporting"><option value="filtered">Todos os resultados dos filtros</option><option value="all">Todos os itens de todos os pedidos</option><option value="selected">Somente os selecionados</option></select></label>
+        <button type="button" class="primary" (click)="exportExcel()" [disabled]="!canExport">{{ exporting ? 'Gerando Excel…' : 'Exportar Excel (.xlsx)' }}</button><button type="button" (click)="copy()" [disabled]="!canExport">Copiar para Excel</button><button type="button" (click)="sheetMode = !sheetMode">{{ sheetMode ? 'Voltar à tabela' : 'Abrir planilha na tela' }}</button>
+      </div>
+      <small *ngIf="changed.size">A exportação incluirá os ajustes visíveis ainda não salvos e será identificada como rascunho.</small>
+      <label class="copy-fallback" *ngIf="copyFallback">Selecione e copie os dados<textarea readonly [value]="copyFallback" (focus)="$any($event.target).select()"></textarea></label>
+    </section>
+    <p class="footnote">Lucro bruto = venda − custo. “A receber” e “a pagar” representam os valores das peças; não descontam pagamentos realizados ou outras despesas. A regra automática respeita a opção “usar valor planilha” de cada item.</p>
+  </ng-container>
+</section>

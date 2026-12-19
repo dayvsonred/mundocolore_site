@@ -1,0 +1,35 @@
+<h2 mat-dialog-title>Adicionar item ao pedido</h2>
+<mat-dialog-content>
+  <p><strong>Cliente: {{ data.client.name }}</strong></p>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <form class="fields" (ngSubmit)="submit()" (input)="changed()">
+    <label class="wide">Pedido<select name="order" [(ngModel)]="orderId" (ngModelChange)="changed()" [disabled]="busy"><option value="">Selecione o pedido</option><option *ngFor="let order of orders" [value]="order.id">{{ order.name }} — {{ order.brand }} / {{ order.year }} / {{ order.collection }}</option></select></label>
+    <label>Roupa<input name="code" [(ngModel)]="form.code" maxlength="200" [disabled]="busy"></label>
+    <label>Cor<input name="color" [(ngModel)]="form.color" maxlength="200" [disabled]="busy"></label>
+    <label>Tamanho<input name="size" [(ngModel)]="form.size" maxlength="200" [disabled]="busy"></label>
+    <label>Quantidade (1 a 80)<input name="quantity" type="number" min="1" max="80" step="1" [(ngModel)]="form.quantity" [disabled]="busy"></label>
+    <label class="wide">Descrição<input name="description" [(ngModel)]="form.description" maxlength="500" [disabled]="busy"></label>
+    <label>Código de barras EAN (opcional)<input name="barcode" [(ngModel)]="form.barcode" inputmode="numeric" maxlength="14" [disabled]="busy"></label>
+    <label>Valor de referência da planilha (R$)<input name="csv" [(ngModel)]="form.csv" inputmode="decimal" placeholder="0,00" [disabled]="busy"></label>
+    <label class="wide">Preço<select name="mode" [(ngModel)]="form.mode" (ngModelChange)="changed()" [disabled]="busy"><option value="automatic">Automático — regras atuais de XML/planilha e coleção</option><option value="manual">Manual — custo e spread informados</option></select></label>
+    <ng-container *ngIf="form.mode === 'manual'">
+      <label>Preço de custo unitário (R$)<input name="cost" [(ngModel)]="form.cost" inputmode="decimal" placeholder="0,00" [disabled]="busy"></label>
+      <label>Spread (%)<input name="spread" type="number" min="0" max="10000" step="0.01" [(ngModel)]="form.spread" [disabled]="busy"></label>
+    </ng-container>
+    <label class="check wide"><input type="checkbox" name="useCSV" [(ngModel)]="form.useCSV" (ngModelChange)="changed()" [disabled]="busy">Usar valor da planilha como base de venda</label>
+    <label class="wide">Observações<textarea name="notes" [(ngModel)]="form.notes" maxlength="2000" [disabled]="busy"></textarea></label>
+  </form>
+  <p class="hint">Informe valores como 23,90, sem separador de milhar. A venda é calculada pelo sistema. Cada unidade terá identificação própria e começará como Não bipado.</p>
+  <div class="preview" *ngIf="preview">
+    <p>Custo unitário: <strong>{{ (preview.item.cost_price_cents || 0) / 100 | currency:'BRL' }}</strong></p>
+    <p>Venda unitária: <strong>{{ (preview.item.sale_price_cents || 0) / 100 | currency:'BRL' }}</strong></p>
+    <p>{{ preview.item_count }} unidade(s) · Total de venda: <strong>{{ preview.total_sale_price_cents / 100 | currency:'BRL' }}</strong></p>
+  </div>
+  <p *ngIf="busy" role="status">{{ saving ? 'Salvando os itens…' : 'Carregando…' }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button type="button" (click)="close()" [disabled]="busy">Cancelar</button>
+  <button type="button" *ngIf="!orders.length" (click)="loadOrders()" [disabled]="busy">Recarregar pedidos</button>
+  <button type="button" (click)="submit()" [disabled]="busy || !valid">Conferir item</button>
+  <button type="button" class="primary" (click)="submit(true)" [disabled]="busy || !preview || !valid">Confirmar inclusão</button>
+</mat-dialog-actions>

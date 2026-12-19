@@ -161,10 +161,14 @@ func (s Service) SaveReceiptSettings(ctx context.Context, oid, cid string, in Re
 		r["installments"] = n
 	}
 	if hasInherit {
+		delete(r, "merge_preserve_dates")
 		delete(r, "installment_start_date")
 		delete(r, "fixed_due_day")
 	} else if _, err = datePatch(r, in); err != nil {
 		return nil, err
+	}
+	if hasStart || hasFixed {
+		delete(r, "merge_preserve_dates")
 	}
 	merge(r, Record{"order_id": oid, "client_id": cid, "revision": old + 1, "updated_at": now(), "updated_by": user})
 	changes := []Change{{Table: s.Orders, Item: r, Create: create, Revision: old}}

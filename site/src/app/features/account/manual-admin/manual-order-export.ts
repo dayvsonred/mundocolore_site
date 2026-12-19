@@ -1,7 +1,8 @@
 import { ManualOrderDocument } from '../../../core/services/manual-orders.service';
 import { displayDueDate, documentInstallments, installmentLines } from './installment-schedule';
 
-export type ManualExportFormat = 'xls' | 'csv' | 'pdf';
+export type ManualFileExportFormat = 'xls' | 'csv' | 'pdf';
+export type ManualExportFormat = ManualFileExportFormat | 'WEB_SPREADSHEET' | 'WEB_SPREADSHEET_PAYMENT';
 export type ManualPdfLayout = 'normal' | 'a4';
 type ExportCell = string | number;
 
@@ -56,7 +57,7 @@ function download(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function exportManualOrder(doc: ManualOrderDocument, format: ManualExportFormat, layout: ManualPdfLayout = 'normal'): Promise<void> {
+export async function exportManualOrder(doc: ManualOrderDocument, format: ManualFileExportFormat, layout: ManualPdfLayout = 'normal'): Promise<void> {
   const name = `${doc.customer_name}-${doc.order_name}`.replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 120) || 'pedido';
   if (format === 'csv') {
     download(new Blob([csvContent(exportRows(doc))], { type: 'text/csv;charset=utf-8' }), `${name}.csv`);
