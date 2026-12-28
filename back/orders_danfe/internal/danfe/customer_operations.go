@@ -402,6 +402,19 @@ func (s Service) CustomerMerge(ctx context.Context, id, user string, advance boo
 				}
 				c["order_ids"] = uniqueStrings(ids)
 				c["order_ids_complete"] = true
+				contactSources := stringList(c["billing_contact_sources"])
+				for _, sourceID := range stringList(job["client_ids"]) {
+					if sourceID == cid {
+						continue
+					}
+					source, err := s.DB.Get(ctx, s.Customers, "CLIENT#"+sourceID, "META")
+					if err != nil {
+						return nil, err
+					}
+					contactSources = append(contactSources, sourceID)
+					contactSources = append(contactSources, stringList(source["billing_contact_sources"])...)
+				}
+				c["billing_contact_sources"] = uniqueStrings(contactSources)
 			}
 			changes = append(changes, Change{Table: s.Customers, Item: c, Revision: old, OperationID: id})
 		}

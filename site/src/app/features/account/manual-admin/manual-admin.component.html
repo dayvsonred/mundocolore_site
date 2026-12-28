@@ -109,6 +109,13 @@
       </tbody>
     </table></div>
     <button *ngIf="detailNext" (click)="openOrder(selectedOrder, true)" [disabled]="loading">Carregar mais itens</button>
+    <div class="export-controls fields">
+      <label>Modelo da exportação<select [(ngModel)]="completeExportLayout" [disabled]="completeExportBusy"><option value="normal">Normal</option><option value="payment">Web planilha pagamento — todas as clientes</option></select></label>
+      <button (click)="exportWholeOrder('xls')" [disabled]="loading || completeExportBusy">Exportar XLS</button>
+      <button (click)="exportWholeOrder('csv')" [disabled]="loading || completeExportBusy">Exportar CSV</button>
+    </div>
+    <p class="filter-hint">Exporta o pedido completo, com todas as clientes e itens, incluindo os não carregados e independentemente dos filtros. XLS em XML do Excel 2003, com filtros nos cabeçalhos.</p>
+    <p role="status" *ngIf="completeExportBusy">{{ completeExportProgress || 'Preparando exportação…' }}</p>
     <h3>Histórico de importações</h3><p *ngFor="let entry of history">{{ entry.filename }} · {{ entry.row_count }} itens · {{ entry.status === 'complete' ? 'Concluída' : 'Em processamento / aguardando reenvio' }}</p>
   </div>
 

@@ -14,6 +14,8 @@ import { combineManualOrders, exportManualOrder, ManualExportFormat, ManualPdfLa
 import { displayDueDate, previewDueDates } from './installment-schedule';
 import { CustomerMergeDialogComponent, CustomerMergeDialogResult } from './customer-merge-dialog.component';
 import { ManualItemCreateDialogComponent } from './manual-item-create-dialog.component';
+import { ManualOrderCompleteService } from '../../../core/services/manual-order-complete.service';
+import { CompleteOrderLayout, exportCompleteOrder } from './manual-complete-order-export';
 
 interface OrderItemFilters {
   client: string; code: string; color: string; size: string; checked: string; invoice_status: string; invoice_q: string;
@@ -58,6 +60,11 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
   detailItems: ManualRecord[] = [];
   history: ManualRecord[] = [];
   detailNext = '';
+  completeExportLayout: CompleteOrderLayout = 'normal';
+  completeExportBusy = false;
+  completeExportProgress = '';
+  private completeExportCancelled = new Subject<void>();
+  private completeExportId = 0;
   itemFilters = emptyItemFilters();
   private appliedItemFilters: Record<string, string> = {};
   orderSizes: string[] = [];
@@ -101,7 +108,7 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
   ];
 
   constructor(private api: ManualOrdersService, private products: ProductService, private route: ActivatedRoute, private dialog: MatDialog,
-    private exportData: ManualOrderExportDataService) {}
+    private exportData: ManualOrderExportDataService, private completeOrders: ManualOrderCompleteService) {}
   ngOnInit(): void {
     this.route.data.pipe(takeUntil(this.destroyed)).subscribe(data => {
       this.view = String(data['view'] || 'orders-manual');
@@ -267,6 +274,7 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
   openOrder(row: ManualRecord, more = false): void {
     const switched = this.detailOrderId !== row.id;
     if (switched) {
+      this.cancelCompleteExport();
       this.preview = undefined; this.fileBody = undefined; this.file = undefined;
       this.itemFilters = emptyItemFilters(); this.appliedItemFilters = {}; this.orderSizes = [];
       this.detailOrderId = row.id;
@@ -284,10 +292,25 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
     if (switched) this.loadOrderSizes(row.id);
   }
   closeOrder(): void {
+    this.cancelCompleteExport();
     this.detailRequestId++; this.optionsRequestId++;
     this.detailOrderId = ''; this.selectedOrder = undefined; this.detailItems = []; this.detailNext = ''; this.history = [];
     this.preview = undefined; this.fileBody = undefined; this.file = undefined;
     this.itemFilters = emptyItemFilters(); this.appliedItemFilters = {}; this.orderSizes = [];
+  }
+  private cancelCompleteExport(): void {
+    this.completeExportId++; this.completeExportCancelled.next(); this.completeExportBusy = false; this.completeExportProgress = '';
+  }
+  exportWholeOrder(format: 'xls' | 'csv'): void {
+    if (!this.selectedOrder || this.completeExportBusy) return;
+    const id = this.selectedOrder.id, layout = this.completeExportLayout, request = ++this.completeExportId;
+    const active = () => request === this.completeExportId && id === this.selectedOrder?.id;
+    this.completeExportBusy = true; this.error = ''; this.message = '';
+    this.completeOrders.load(id, layout === 'payment', text => { if (active()) this.completeExportProgress = text; }).pipe(
+      concatMap(order => from(exportCompleteOrder(order, layout, format, active))),
+      takeUntil(this.completeExportCancelled), takeUntil(this.destroyed),
+      finalize(() => { if (active()) { this.completeExportBusy = false; this.completeExportProgress = ''; } })
+    ).subscribe({ next: () => { if (active()) this.message = 'Pedido completo exportado, incluindo todas as clientes e itens.'; }, error: e => { if (active()) this.fail(e); } });
   }
   loadOrderSizes(id: string): void {
     const requestId = ++this.optionsRequestId;
@@ -600,5 +623,5 @@ export class ManualAdminComponent implements OnInit, OnDestroy {
         if (this.selectedOrder) { this.openOrder(this.selectedOrder); this.loadOrderSizes(this.selectedOrder.id); } else this.load();
       });
   }
-  ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); this.exportCancelled.complete(); }
+  ngOnDestroy(): void { this.cancelCompleteExport(); this.completeExportCancelled.complete(); this.destroyed.next(); this.destroyed.complete(); this.exportCancelled.complete(); }
 }

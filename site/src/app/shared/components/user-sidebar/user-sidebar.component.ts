@@ -23,6 +23,7 @@ export class UserSidebarComponent implements OnInit {
     { label: 'Lista usuarios', route: '/minha-conta/lista-usuarios', icon: 'people' },
     { label: 'Pedidos', route: '/minha-conta/lista-pedidos', icon: 'receipt_long' },
     { label: 'Pedidos manuais', route: '/minha-conta/pedidos-manuais', icon: 'playlist_add' },
+    { label: 'Cobranca Manual', route: '/minha-conta/cobranca-manual', icon: 'request_quote' },
     { label: 'Verificações e impressões', route: '/minha-conta/verificacoes-impressoes', icon: 'fact_check' },
     { label: 'Clientes manuais', route: '/minha-conta/clientes-manuais', icon: 'contacts' },
     { label: 'Preenchimento externo', route: '/minha-conta/preenchimento-externo', icon: 'assignment_ind' },

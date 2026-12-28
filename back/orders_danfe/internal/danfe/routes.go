@@ -142,6 +142,10 @@ func Serve(ctx context.Context, s Service, req events.APIGatewayProxyRequest, us
 	if p[0] == "public-customer-registrations" || p[0] == "external-registrations" {
 		return externalRegistrationRoute(ctx, s, req, p, q, body, user, limit)
 	}
+	if (p[0] == "orders-manual" && len(p) >= 3 && (p[1] == "billing" || p[2] == "billing-records" || p[2] == "billing-actions")) ||
+		(p[0] == "customers-manual" && len(p) == 3 && p[2] == "whatsapp-contacts") {
+		return billingRoute(ctx, s, req, p, q, body, user, limit)
+	}
 	var result Record
 	var err error
 	matched := false

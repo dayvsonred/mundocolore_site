@@ -23,6 +23,27 @@ opcional. Downloads exigem administrador e geram links válidos por cinco minuto
 
 ## Rotas
 
+### Cobrança manual administrativa
+
+As rotas abaixo usam a mesma autenticação e verificação de administrador ativo. Dados de cobrança e contatos não são incluídos no QR público.
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET/POST | `/orders-manual/billing/pix-keys` | Consultar/cadastrar chaves compartilhadas (`label`, `kind=pix|cnpj`, `value`) |
+| GET/POST | `/customers-manual/{id}/whatsapp-contacts` | Telefone principal e contatos adicionais; salvar com `expected_revision` da cliente |
+| GET | `/orders-manual/{id}/billing-records` | Linhas das ações concluídas, paginadas, com `event_id`, `source`, `recorded_at` |
+| GET | `/orders-manual/{id}/billing-actions` | Histórico de ações, mais recentes primeiro, paginado |
+| POST | `/orders-manual/{id}/billing-actions` | Registrar/continuar uma ação de cobrança |
+| GET | `/orders-manual/{id}/billing-actions/{request_id}` | Mensagem e metadados históricos da ação concluída |
+
+O POST da ação recebe `request_id`, `source=copy|whatsapp`, `message`, `pix`, `pix_key_id`, `phone`, `recipient_client_id`, `expected_order_revision` e `rows` (`client_id`, `item_id`, `installment`, `amount_cents`, `due_date`). A validação consulta a alocação original de centavos de todos os itens da cliente, mesmo quando só uma linha é selecionada. `recorded_at` é UTC do servidor. Os registros indicam a ação de copiar/acionar o link; não comprovam entrega pelo WhatsApp.
+
+Repetir o mesmo POST enquanto `status=pending` até obter `status=complete`. Cada invocação prepara até 250 linhas de uma cliente e avança um checkpoint transacional. O mesmo identificador exige a mesma mensagem/seleção/administrador. O cabeçalho e o índice público para a administração só são publicados juntos quando todos os lotes terminam; consultas ignoram tentativas parciais. Limites: 20.000 linhas, mensagem de 1 MB e corpo JSON de 3 MB. A mensagem é armazenada em trechos UTF-8 de até 64 KB e as linhas têm itens individuais, respeitando os limites do DynamoDB.
+
+Configurações PIX e índice por pedido usam partições `BILLING#PIXKEYS` e `BILLING#ORDER#{id}` na tabela de pedidos manuais. Histórico e trechos usam `BILLINGACTION#{request_id}` na tabela de logs. Contatos adicionais usam `CLIENT#{id}/WHATSAPP#{telefone}` na tabela de clientes. Unificações preservam referências aos contatos de origem e o histórico mantém as identidades da época da ação. Não altera revisões de preços, marcações de pagamento ou recibos históricos.
+
+### Demais rotas
+
 | Método | Rota | Uso |
 |---|---|---|
 | POST | `/danfe/import-file` | Prévia/importação XML |

@@ -1,0 +1,87 @@
+<section class="billing-page" [attr.aria-busy]="loading || loadingOrders">
+  <header><span class="eyebrow">PEDIDOS MANUAIS</span><h1>Cobranca Manual</h1><p>Selecione um pedido e as parcelas para preparar a mensagem de cobrança.</p></header>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <div *ngIf="actionError || pendingAction" class="notice" role="status"><p *ngIf="actionError">{{ actionError }}</p><p *ngIf="pendingAction">Registro {{ recording ? 'em andamento' : 'pendente' }} — pedido {{ pendingAction.orderName }}. A seleção e a mensagem desta ação foram preservadas.</p><button *ngIf="pendingAction && !recording" (click)="retryAction()">Tentar salvar o registro novamente</button></div>
+  <div class="panel order-picker">
+    <label>Pedido manual<select [(ngModel)]="orderId" (ngModelChange)="loadOrder()" [disabled]="loadingOrders || recording"><option value="">Selecione um pedido</option><option *ngFor="let order of orders" [value]="order.id">{{ order.name }} — {{ order.brand }} / {{ order.year }} / {{ order.collection }}</option></select></label>
+    <button (click)="loadOrder()" [disabled]="!orderId || loading || loadingOrders || recording">Atualizar pedido</button>
+    <button *ngIf="!orders.length && !loadingOrders" (click)="loadOrders()">Atualizar lista</button>
+    <p *ngIf="loadingOrders" role="status">Carregando todos os pedidos…</p>
+  </div>
+  <p *ngIf="loading" role="status" class="notice">{{ progress || 'Recuperando todos os itens e parcelas do pedido…' }}</p>
+  <ng-container *ngIf="snapshot">
+    <form class="panel filters" (ngSubmit)="applyFilters()">
+      <label>Cliente<input #clientFilterInput name="client" [(ngModel)]="clientFilter" placeholder="Nome da cliente"></label>
+      <label class="installment-filter">Parcela<input name="installment" type="range" min="0" [max]="installmentMax" step="1" [ngModel]="numberFilter || 0" (ngModelChange)="numberFilter = $event > 0 ? $event.toString() : ''" aria-label="Parcela" [attr.aria-valuetext]="numberFilter ? numberFilter + 'ª parcela' : 'Todas as parcelas'"><span class="range-value">{{ numberFilter ? numberFilter + 'ª parcela' : 'Todas' }}</span></label>
+      <label>Vencimento de<input name="from" type="date" [(ngModel)]="dueFrom"></label>
+      <label>Vencimento até<input name="to" type="date" [(ngModel)]="dueTo"></label>
+      <button type="submit">Filtrar parcelas</button><button type="button" (click)="clearFilters()">Limpar filtros</button>
+    </form>
+    <div class="panel data-panel">
+      <div class="toolbar"><h2>{{ snapshot.order.name }}</h2><span>{{ count }} linhas de parcelas · {{ snapshot.items.length }} itens no pedido completo</span></div>
+      <p class="hint">Cada linha representa a parcela de um item. A seleção é mantida ao filtrar ou trocar de página. O checkbox do cabeçalho seleciona as linhas desta página.</p>
+      <div class="table-scroll" tabindex="0" aria-label="Parcelas de todas as clientes">
+        <table><thead><tr>
+          <th><input type="checkbox" aria-label="Selecionar parcelas desta página" [checked]="allPageSelected" [indeterminate]="pageIndeterminate" [disabled]="!pageRows.length" (change)="togglePage($any($event.target).checked)"></th>
+          <th>Cliente</th><th>Roupa / Cor / Tamanho</th><th>N° NF</th><th>Marca</th><th>Custo</th><th>Parcela</th><th>Data</th><th>Situação</th><th>Conta</th><th>Valor Real</th><th>Enviado / registro</th><th>Data/hora do registro</th>
+        </tr></thead><tbody>
+          <tr *ngFor="let row of pageRows; trackBy: trackRow" [class.selected]="selected.has(row.key)">
+            <td><input type="checkbox" [attr.aria-label]="'Selecionar ' + row.client + ', roupa ' + row.code + ', parcela ' + row.number" [checked]="selected.has(row.key)" (change)="toggle(row, $any($event.target).checked)"></td>
+            <td><button type="button" class="client-filter-link" [title]="'Preencher filtro Cliente com ' + row.client" (click)="clientFilter = row.client; clientFilterInput.focus()">{{ row.client }}</button></td><td>{{ row.code }}<small>{{ row.color }} / {{ row.size }}</small></td><td>{{ row.cells[1] }}</td><td>{{ row.cells[2] }}</td>
+            <td class="money">{{ row.amountCents / 100 | currency:'BRL' }}</td><td>{{ row.number }}ª PARCELA</td><td>{{ row.dueDate ? (row.dueDate | date:'dd/MM/yyyy':'UTC') : 'Sem vencimento' }}</td><td>{{ row.cells[6] }}</td><td>{{ row.cells[7] || '—' }}</td><td class="money">{{ row.amountCents / 100 | currency:'BRL' }}</td>
+            <ng-container *ngIf="records.get(row.key) as sent; else unrecorded"><td class="record-cell">✓ Registrado<small>{{ sent.source === 'copy' ? 'Copiar mensagem' : 'Link WhatsApp' }}</small></td><td>{{ sent.recorded_at | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}</td></ng-container>
+            <ng-template #unrecorded><td>{{ recordsLoading ? 'Consultando…' : recordsError ? 'Consulta indisponível' : 'Sem registro' }}</td><td>—</td></ng-template>
+          </tr>
+          <tr *ngIf="!pageRows.length"><td colspan="13" class="empty">Nenhuma parcela encontrada.</td></tr>
+        </tbody></table>
+      </div>
+      <div class="toolbar pagination"><span>Página {{ page + 1 }} de {{ pageCount }}</span><button (click)="showPage(page - 1)" [disabled]="page === 0">Anterior</button><button (click)="showPage(page + 1)" [disabled]="page + 1 >= pageCount">Próxima</button></div>
+    </div>
+    <p *ngIf="recordsError" class="error" role="alert">{{ recordsError }} <button (click)="loadRecords()" [disabled]="recordsLoading">Consultar registros novamente</button></p>
+    <p class="hint">A situação “ABERTO” segue o modelo Web planilha pagamento e representa as parcelas previstas no pedido. O registro identifica a cópia ou o acionamento do link WhatsApp, sem confirmação de envio ou entrega. Horários de Brasília.</p>
+    <div class="panel message-panel">
+      <div class="toolbar"><h2>Mensagem de cobrança</h2><button (click)="clearSelection()" [disabled]="!selected.size">Limpar seleção</button></div>
+      <div class="summary"><span>{{ selected.size }} linhas selecionadas</span><strong>Total: {{ totalCents / 100 | currency:'BRL' }}</strong><span *ngIf="selectedClient">Nome na mensagem: {{ selectedClient }}</span></div>
+      <p class="hint">Ao selecionar parcelas de várias clientes, o total soma todas elas e a saudação usa o nome da última selecionada.</p>
+      <div class="contact-section">
+        <label *ngIf="selectedClients.length > 1 || contactOptions.length > 1">Contatos das clientes selecionadas<select [(ngModel)]="contactId" (ngModelChange)="chooseContact()"><option value="">Telefone digitado manualmente</option><option *ngFor="let contact of contactOptions" [value]="contact.key">{{ contact.name }} — {{ contact.phone }} ({{ contact.label }})</option></select></label>
+        <label>Contato WhatsApp<input type="tel" [(ngModel)]="phone" (ngModelChange)="editPhone()" placeholder="DDD + telefone ou DDI + DDD + telefone" maxlength="50"></label>
+        <p *ngIf="contactsLoading.size" class="hint" role="status">Consultando contatos cadastrados…</p>
+        <div class="actions"><button (click)="openContactForm()" [disabled]="!selectedClients.length || savingContact">Cadastrar contato WhatsApp</button><button *ngIf="contactError" (click)="retryContacts()">Atualizar contatos</button></div>
+        <p *ngIf="contactError" class="error" role="alert">{{ contactError }}</p>
+        <form *ngIf="showContactForm" class="inline-form" (ngSubmit)="saveContact()">
+          <label>Cliente do contato<select name="contactClient" [(ngModel)]="newContactClientId" [disabled]="savingContact"><option *ngFor="let client of selectedClients" [value]="client.id">{{ client.name }}</option></select></label>
+          <label>Identificação do contato<input name="contactLabel" [(ngModel)]="newContactLabel" maxlength="100" placeholder="Ex.: celular pessoal" [disabled]="savingContact"></label>
+          <label>Telefone WhatsApp<input name="contactPhone" type="tel" [(ngModel)]="newContactPhone" maxlength="50" [disabled]="savingContact"></label>
+          <div class="actions"><button type="submit" class="primary" [disabled]="savingContact || !validNewContact || !contacts.has(newContactClientId)">{{ savingContact ? 'Salvando…' : 'Salvar contato' }}</button><button type="button" (click)="showContactForm = false" [disabled]="savingContact">Cancelar</button></div>
+        </form>
+      </div>
+      <div class="pix-section">
+        <label>Chaves cadastradas<select [(ngModel)]="pixKeyId" (ngModelChange)="choosePix()"><option value="">Digitar chave manualmente</option><option *ngFor="let key of pixKeys" [value]="key.id">{{ key.label }} — {{ key.kind === 'cnpj' ? 'CNPJ' : 'PIX' }}</option></select></label>
+        <label>Chave PIX ou CNPJ<input [(ngModel)]="pix" (ngModelChange)="editPix()" placeholder="Informe a chave para exibir na mensagem" maxlength="200"></label>
+        <div class="actions"><button (click)="openPixForm()" [disabled]="savingPix">Cadastrar chave PIX ou CNPJ</button><button *ngIf="pixError" (click)="loadPixKeys()">Atualizar chaves</button></div>
+        <p *ngIf="pixError" class="error" role="alert">{{ pixError }}</p>
+        <form *ngIf="showPixForm" class="inline-form" (ngSubmit)="savePixKey()">
+          <label>Identificação da chave<input name="pixLabel" [(ngModel)]="newPixLabel" maxlength="100" placeholder="Ex.: PIX da loja" [disabled]="savingPix"></label>
+          <label>Tipo<select name="pixKind" [(ngModel)]="newPixKind" [disabled]="savingPix"><option value="pix">PIX</option><option value="cnpj">CNPJ</option></select></label>
+          <label>Chave PIX ou CNPJ para cadastrar<input name="pixValue" [(ngModel)]="newPixValue" maxlength="200" [disabled]="savingPix"></label>
+          <div class="actions"><button type="submit" class="primary" [disabled]="savingPix || !newPixLabel.trim() || !newPixValue.trim()">{{ savingPix ? 'Salvando…' : 'Salvar chave' }}</button><button type="button" (click)="showPixForm = false" [disabled]="savingPix">Cancelar</button></div>
+        </form>
+      </div>
+      <label class="checkbox-label"><input type="checkbox" [(ngModel)]="includeItems" (ngModelChange)="updateMessage()">Incluir itens da compra na mensagem</label>
+      <p class="hint">O resumo é separado por cliente e parcela, com o total de cada cliente. Ao ocultar os itens, vencimentos, parcelas e totais continuam na mensagem.</p>
+      <details><summary>Editar mensagem base</summary><p class="hint" ngNonBindable>Use {{cliente}}, {{lembrete}}, {{resumo}} e {{pix}}. O resumo inclui os totais por cliente e o total geral quando houver várias clientes. {{total}} insere apenas o valor total; {{itens}} também aceita o resumo agrupado.</p><label>Mensagem base<textarea [(ngModel)]="template" (ngModelChange)="updateMessage()" rows="15"></textarea></label><button (click)="restoreTemplate()">Restaurar mensagem base</button></details>
+      <p *ngIf="!selected.size" class="notice">Marque as parcelas na tabela para gerar a mensagem.</p>
+      <ng-container *ngIf="selected.size"><label>Prévia da mensagem<textarea class="preview" [value]="message" readonly rows="19" aria-label="Mensagem pronta para copiar"></textarea></label><div class="actions message-actions"><button class="primary" (click)="copyMessage()" [disabled]="actionBlocked">{{ recording ? 'Salvando registro…' : 'Copiar mensagem' }}</button><a class="whatsapp-button" [class.disabled]="actionBlocked || !whatsappLink" [attr.aria-disabled]="actionBlocked || !whatsappLink" [attr.tabindex]="actionBlocked || !whatsappLink ? -1 : 0" [attr.href]="whatsappLink || null" target="_blank" rel="noopener noreferrer" (click)="openWhatsApp($event)">WhatsApp</a></div><p *ngIf="!whatsappLink" class="hint">Informe um telefone com DDD válido para abrir o WhatsApp. O link usa o telefone do campo Contato WhatsApp e a mensagem atual da prévia.</p></ng-container>
+      <p *ngIf="status" role="status">{{ status }}</p>
+    </div>
+    <details class="panel history-panel"><summary>Histórico de ações de cobrança</summary>
+      <p class="hint">Registros preservados das parcelas selecionadas em cada ação. Copiar ou abrir o WhatsApp não confirma a entrega da mensagem.</p>
+      <p *ngIf="historyError" class="error" role="alert">{{ historyError }} <button (click)="loadHistory()">Consultar histórico novamente</button></p>
+      <p *ngIf="!history.length && !historyLoading">Nenhuma ação registrada neste pedido.</p>
+      <div class="table-scroll" *ngIf="history.length"><table><thead><tr><th>Data/hora</th><th>Ação</th><th>Parcelas de itens</th><th>Total</th><th>Contato informado</th><th>Administrador</th><th>Mensagem</th></tr></thead><tbody><tr *ngFor="let action of history"><td>{{ action.recorded_at | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}</td><td>{{ action.source === 'copy' ? 'Copiar mensagem' : 'Link WhatsApp' }}</td><td>{{ action.row_count }}</td><td>{{ action.total_cents / 100 | currency:'BRL' }}</td><td>{{ action.phone || '—' }}</td><td>{{ action.created_by }}</td><td><button (click)="showHistoryMessage(action)">Ver mensagem</button></td></tr></tbody></table></div>
+      <p *ngIf="historyLoading" role="status">Carregando histórico…</p><button *ngIf="historyNext" (click)="loadHistory(true)" [disabled]="historyLoading">Carregar mais ações</button>
+      <div *ngIf="historyDetail" class="history-detail"><label>Mensagem registrada em {{ historyDetail.recorded_at | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}<textarea [value]="historyDetail.message || ''" readonly rows="15"></textarea></label><button (click)="historyDetail = undefined">Fechar mensagem</button></div>
+    </details>
+  </ng-container>
+</section>

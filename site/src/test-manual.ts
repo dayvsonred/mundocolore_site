@@ -14,6 +14,10 @@ import './app/features/account/manual-admin/manual-item-edit-dialog.component.sp
 import './app/features/account/manual-admin/customer-operations-dialog.spec';
 import './app/core/services/manual-orders.service.spec';
 import './app/core/services/manual-order-export-data.service.spec';
+import './app/core/services/manual-order-complete.service.spec';
+import './app/core/services/manual-billing.service.spec';
+import './app/features/account/manual-admin/manual-complete-order-export.spec';
+import './app/features/account/manual-billing/manual-billing.component.spec';
 import './app/features/account/manual-admin/manual-web-spreadsheet.spec';
 import './app/features/account/manual-admin/manual-payment-web-spreadsheet.spec';
 import './app/shared/components/web-spreadsheet/web-spreadsheet.component.spec';

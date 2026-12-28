@@ -1,0 +1,45 @@
+:host { display: block; }
+.billing-page { max-width: 1600px; color: #293443; }
+.eyebrow { color: #674191; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
+h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin: .4rem 0; } h2 { font-size: 1.1rem; margin: 0; }
+header p { color: #5b6572; } p { line-height: 1.5; }
+.panel { background: #fff; border: 1px solid #dde1e7; border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
+.order-picker, .filters, .toolbar, .summary { display: flex; gap: .8rem; flex-wrap: wrap; align-items: flex-end; }
+.order-picker label { flex: 1; min-width: 220px; } .filters label { flex: 1; min-width: 140px; }
+.filters .installment-filter { gap: .2rem; }
+.installment-filter input[type='range'] { padding: 0; border: 0; accent-color: #674191; }
+.range-value { font-size: .8rem; color: #674191; }
+.client-filter-link { background: transparent; border: 0; padding: 0; color: #674191; text-align: left; text-decoration: underline; text-underline-offset: .18em; }
+label { display: flex; flex-direction: column; gap: .4rem; font-size: .87rem; font-weight: 600; }
+input, select, button, textarea { box-sizing: border-box; min-height: 40px; font: inherit; border: 1px solid #b8c0cc; border-radius: 6px; padding: .55rem .7rem; }
+input, select, textarea { background: #fff; color: #293443; width: 100%; }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid #674191; outline-offset: 2px; }
+button { cursor: pointer; background: #f6f7f9; color: #293443; } button:disabled { opacity: .5; cursor: default; }
+.primary { background: #674191; color: white; border-color: #674191; font-weight: 600; }
+.data-panel { padding: 0; overflow: hidden; } .toolbar { padding: 1rem 1.25rem; align-items: center; justify-content: space-between; }
+.table-scroll { max-height: 620px; overflow: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; font-size: .83rem; }
+th, td { border-bottom: 1px solid #e4e8ed; padding: .7rem .6rem; vertical-align: top; }
+th { position: sticky; top: 0; background: #f2f4f7; white-space: nowrap; z-index: 1; }
+tbody tr:nth-child(even) { background: #fbfcfd; } tbody tr.selected { background: #f1ecf9; }
+td small { display: block; margin-top: .3rem; color: #5b6572; } .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; accent-color: #674191; }
+.hint { font-size: .82rem; font-weight: 400; color: #5b6572; } .data-panel .hint { padding: 0 1.25rem; }
+.empty { padding: 2rem; text-align: center; } .pagination { font-size: .85rem; }
+.summary { align-items: center; background: #f3eff8; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+.summary strong { font-size: 1.2rem; color: #674191; } .message-panel .toolbar { padding: 0 0 1rem; }
+.message-panel > label, details { margin: 1rem 0; } textarea { resize: vertical; line-height: 1.5; }
+.checkbox-label { flex-direction: row; align-items: center; gap: .6rem; cursor: pointer; }
+.checkbox-label input { flex-shrink: 0; }
+.contact-section, .pix-section { display: grid; gap: .8rem; margin: 1.25rem 0; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.inline-form { display: grid; gap: .8rem; padding: 1rem; background: #f8f5fc; border: 1px solid #d4c6e3; border-radius: 8px; }
+.message-actions, .history-detail { margin-top: 1rem; }
+.whatsapp-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; box-sizing: border-box; padding: .55rem .9rem; background: #216d46; border-radius: 6px; color: white; text-decoration: none; font-weight: 600; }
+.whatsapp-button.disabled { opacity: .5; cursor: default; }
+.whatsapp-button:focus-visible { outline: 2px solid #674191; outline-offset: 2px; }
+.record-cell { color: #216d46; white-space: nowrap; }
+.history-panel > summary { font-weight: 600; } .history-panel .table-scroll { max-height: 350px; }
+.preview { font-weight: 400; background: #fcfafd; } summary { cursor: pointer; font-size: .9rem; }
+.notice, .error { border-radius: 7px; padding: .85rem 1rem; } .notice { background: #f3eff8; } .error { background: #fff0ed; color: #992a20; }
+@media(max-width: 600px) { .panel { padding: 1rem; } .data-panel { padding: 0; } .order-picker, .filters { flex-direction: column; align-items: stretch; } .summary { align-items: flex-start; flex-direction: column; } }

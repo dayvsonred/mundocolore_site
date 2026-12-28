@@ -2,6 +2,10 @@
   "extends": "./tsconfig.spec.json",
   "files": ["src/test-manual.ts", "src/polyfills.ts"],
   "include": [
+    "src/app/core/services/manual-billing.service.spec.ts",
+    "src/app/core/services/manual-order-complete.service.spec.ts",
+    "src/app/features/account/manual-admin/manual-complete-order-export.spec.ts",
+    "src/app/features/account/manual-billing/*.spec.ts",
     "src/app/features/account/manual-conferences/*.spec.ts",
     "src/app/core/services/manual-conferences.service.spec.ts",
     "src/app/features/external-registration/external-registration.spec.ts",
