@@ -1,0 +1,41 @@
+<main class="raffle-world">
+  <div class="ambient ambient-one" aria-hidden="true"></div><div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="event-header"><div class="brand-mark"><span class="brand-star" aria-hidden="true">✳</span><div><strong>Mundo Colore</strong><span>Momentos para celebrar</span></div></div><button class="outline-button" (click)="share()" [disabled]="!event">Compartilhar ↗</button></header>
+  <p *ngIf="shareNotice" class="share-notice" role="status">{{ shareNotice }}</p>
+  <p *ngIf="loading" class="loading">Preparando um momento especial…</p><p *ngIf="error" role="alert" class="alert">{{ error }}</p>
+  <ng-container *ngIf="event as e">
+    <section class="event-intro"><span class="eyebrow">UM ENCONTRO COM A SORTE</span><h1>{{ e.title }}</h1><p>{{ e.description || 'Entre, prepare a torcida e viva esse momento com a gente.' }}</p><div class="event-tags"><span class="live-tag"><i aria-hidden="true"></i> {{ stateLabels[e.state] }}</span><span>{{ e.winnerCount }} {{ e.winnerCount === 1 ? 'ganhador' : 'ganhadores' }}</span><span *ngIf="entered">{{ live.count$ | async }} online</span></div></section>
+    <div class="event-grid">
+      <section class="draw-card" [class.is-winner]="phase === 'winner'" [class.is-drawing]="phase === 'drawing'">
+        <div class="prize-label"><span aria-hidden="true">✦</span><div><small>O PRESENTE DA VEZ</small><strong>{{ e.prize || 'Uma surpresa especial' }}</strong></div></div>
+        <div class="draw-stage" role="status" aria-live="polite">
+          <span class="stage-decoration decoration-left" aria-hidden="true">✧</span><span class="stage-decoration decoration-right" aria-hidden="true">✦</span>
+          <span *ngIf="phase === 'drawing' || phase === 'confirming'" class="spin-arrow" aria-hidden="true">↻</span>
+          <span class="winner-crown" *ngIf="phase === 'winner'" aria-hidden="true">♛</span>
+          <span class="round-label" *ngIf="round">{{ round.number }}ª posição</span>
+          <span class="stage-kicker">{{ phase === 'winner' ? 'PODE COMEMORAR!' : phase === 'drawing' ? 'SORTEANDO AO VIVO' : phase === 'confirming' ? 'AGUARDE A CONFIRMAÇÃO' : phase === 'countdown' ? 'JÁ VAI COMEÇAR' : 'A EXPECTATIVA FAZ PARTE' }}</span>
+          <h2 [class.names-moving]="phase === 'drawing'">{{ animatedName }}</h2>
+          <strong *ngIf="phase === 'countdown'" class="countdown">{{ seconds }}</strong>
+          <p>{{ phase === 'winner' ? 'Parabéns! Esse momento é seu.' : phase === 'drawing' ? 'Os nomes estão passando. A próxima surpresa pode ser sua!' : phase === 'confirming' ? 'Estamos buscando o resultado oficial.' : 'O resultado aparecerá aqui para todo mundo.' }}</p>
+        </div>
+        <div class="stage-footer"><span>{{ e.participants.length }} participantes cadastrados</span><span>✧ Boa sorte a todos</span></div>
+      </section>
+      <aside class="community-card">
+        <div class="community-heading"><span class="eyebrow">JUNTOS NESSA</span><h2>A torcida está aqui</h2></div>
+        <form class="join-form" (ngSubmit)="enter()" *ngIf="!entered && !closed"><label for="guest-name">Como podemos chamar você?</label><div class="name-row"><input id="guest-name" name="name" [(ngModel)]="name" maxlength="40" required autocomplete="nickname"><button type="button" class="dice-button" (click)="randomName()" title="Gerar nome aleatório" aria-label="Gerar nome aleatório">⚄</button></div><p>Use o nome sugerido, gere outro ou escreva o seu. Não precisa de conta.</p><button class="primary-button" type="submit" [disabled]="!name.trim()">Entrar no evento <span>→</span></button><small>Acompanhar o evento não inscreve seu nome automaticamente no sorteio.</small></form>
+        <ng-container *ngIf="entered">
+          <div class="connection" [class.online]="(live.state$ | async) === 'connected'"><i aria-hidden="true"></i><div><strong>{{ connectionLabels[(live.state$ | async) || 'idle'] }}</strong><small *ngIf="live.lastConfirmed">Confirmado às {{ live.lastConfirmed | date:'HH:mm:ss' }}</small></div></div>
+          <div class="own-name"><span>Você está como <strong>{{ live.name }}</strong></span><details><summary>Alterar nome</summary><label for="rename">Seu nome</label><input id="rename" [(ngModel)]="name" maxlength="40"><button class="outline-button" (click)="rename()">Salvar nome</button></details></div>
+          <p class="alert" role="alert" *ngIf="live.error$ | async as message">{{ message }}</p>
+          <button class="outline-button" (click)="enter()" *ngIf="(live.state$ | async) === 'error' || (live.state$ | async) === 'idle'">Entrar novamente</button>
+          <div class="chat-feed" aria-label="Conversa do evento"><article *ngFor="let message of live.messages$ | async; trackBy: trackMessage" [class.my-message]="message.mine"><div><strong>{{ message.name }}</strong><time>{{ message.createdAt | date:'HH:mm' }}</time></div><p>{{ message.text }}</p></article><p class="empty-chat" *ngIf="!(live.messages$ | async)?.length">Uma mensagem de boa sorte combina com esse momento. ✨</p></div>
+          <form class="message-form" (ngSubmit)="send()"><label class="sr-only" for="chat-message">Mensagem para todos</label><input id="chat-message" name="message" [(ngModel)]="text" maxlength="500" placeholder="Deixe sua torcida…" [disabled]="(live.state$ | async) !== 'connected' || closed"><button type="submit" [disabled]="!text.trim() || (live.state$ | async) !== 'connected' || closed" aria-label="Enviar mensagem">↑</button></form>
+        </ng-container>
+        <p *ngIf="!entered && closed" class="closed-note">Este encontro já terminou. Confira abaixo quem ganhou!</p>
+      </aside>
+    </div>
+    <section class="winners-section"><div><span class="eyebrow">MOTIVOS PARA SORRIR</span><h2>Nossos ganhadores</h2></div><div class="winners-grid"><article *ngFor="let winner of winners"><span>{{ winner.number }}º</span><div><small>PARABÉNS!</small><strong>{{ winner.winnerName }}</strong></div><span class="winner-spark" aria-hidden="true">✦</span></article><p *ngIf="!winners.length" class="no-winners">Os próximos nomes especiais vão aparecer aqui.</p></div></section>
+    <footer class="event-footer">Feito de encontros, cores e boas surpresas. <strong>Mundo Colore.</strong></footer>
+  </ng-container>
+  <div class="confetti" *ngIf="celebrating" aria-hidden="true"><i *ngFor="let particle of particles" [style.left.%]="particle.x" [style.background]="particle.color" [style.animation-delay.ms]="particle.delay"></i></div>
+</main>

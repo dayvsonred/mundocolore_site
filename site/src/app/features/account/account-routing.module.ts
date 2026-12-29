@@ -25,6 +25,7 @@ const routes: Routes = [
     path: '',
     component: UserLayoutComponent,
     children: [
+      { path: 'sorteios', loadChildren: () => import('./raffle-admin/raffle-admin.module').then(m => m.RaffleAdminModule), canActivate: [AdminGuard] },
       { path: 'preenchimento-externo', component: ExternalRegistrationsComponent, canActivate: [AdminGuard] },
       { path: '', component: AccountPageComponent },
       { path: 'meus-pedidos', loadChildren: () => import('./orders/orders.module').then(m => m.OrdersModule) },

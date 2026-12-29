@@ -5,8 +5,8 @@ import { filter } from 'rxjs/operators';
 @Component({
   selector: 'app-root',
   template: `
-    <app-navbar></app-navbar>
-    <main class="main-content" [class.no-margin]="isHome">
+    <app-navbar *ngIf="!isRaffle"></app-navbar>
+    <main class="main-content" [class.no-margin]="isHome || isRaffle">
       <router-outlet></router-outlet>
     </main>
   `,
@@ -22,6 +22,7 @@ import { filter } from 'rxjs/operators';
 })
 export class AppComponent implements OnInit {
   isHome = false;
+  isRaffle = false;
 
   constructor(private router: Router) {}
 
@@ -30,6 +31,7 @@ export class AppComponent implements OnInit {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         this.isHome = event.urlAfterRedirects === '/' || event.urlAfterRedirects === '/home';
+        this.isRaffle = event.urlAfterRedirects.startsWith('/sorteio/');
       });
   }
 }

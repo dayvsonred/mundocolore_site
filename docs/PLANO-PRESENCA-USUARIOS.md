@@ -1,14 +1,14 @@
 # Plano técnico — Sorteio, gerenciamento, chat e presença
 
-Data da análise: 27/12/2026. Região identificada: `sa-east-1` (São Paulo). Status: planejamento para aprovação; nenhuma implementação autorizada nesta etapa.
+Data da análise: 27/12/2026. Implementação e publicação autorizadas e concluídas em 28/12/2026. Região: `sa-east-1` (São Paulo). Decisão de arquitetura: **opção B híbrida**, com WebSocket exclusivo do sorteio e REST existente para cadastro, administração e recuperação. O corpo abaixo preserva o planejamento original; o estado implementado está em [back/sorteios/README.md](../back/sorteios/README.md), e a publicação/verificação na AWS está em [PUBLICACAO-SORTEIOS.md](PUBLICACAO-SORTEIOS.md). O teste funcional com dois visitantes passou; carga de 200 ainda não foi executada, e a conta apresentou cota compartilhada de 10 execuções Lambda simultâneas. Os custos continuam sendo estimativas prévias.
 
 ## 1. Resumo executivo e escopo
 
-Recomenda-se começar pela **Opção A: heartbeat HTTP de 15 segundos, Lambda Go e DynamoDB**, reutilizando o API Gateway REST existente. Para o evento completo, acrescentar uma consulta incremental de estado/chat a cada 3 segundos enquanto a página estiver visível. A animação roda localmente, mas o servidor decide e persiste todos os resultados. Não enviar uma requisição por nome animado.
+Adotar a **Opção B: novo API Gateway WebSocket exclusivo do sorteio**, Lambdas Go e uma tabela DynamoDB própria, mantendo o gateway REST existente para cadastro, administração, entrada/tickets e recuperação do estado. Presença, chat e notificações de rodada usam WebSocket; a animação roda localmente e o servidor decide e persiste todos os resultados. Não enviar uma mensagem por nome animado.
 
-Para 200 pessoas durante uma hora, uma vez ao mês, o modelo financeiro deste documento estima aproximadamente **US$ 0,42 para presença isolada** e **US$ 2,39 para presença + chat moderado + sincronização**, antes de franquias, tributos e margem operacional. WebSocket custa menos em tráfego nos exemplos: aproximadamente US$ 0,36 e US$ 0,63, respectivamente, mas exige mais desenvolvimento, uma nova API e entrega assíncrona confiável. A economia mensal de poucos dólares não compensa inicialmente esse esforço, considerando o volume e os padrões encontrados.
+Para 200 pessoas durante uma hora, uma vez ao mês, o modelo financeiro estima aproximadamente **US$ 0,36 para presença isolada B** e **US$ 0,63 para o evento completo B**, antes de franquias, tributos e margem operacional. A alternativa A permanece comparada: US$ 0,42 e US$ 2,39, respectivamente. A opção escolhida exige maior esforço de desenvolvimento, compensado pela entrega dirigida de eventos e pelo uso exclusivo do WebSocket nas páginas de sorteio, conforme a preferência do usuário.
 
-Premissa de produto adotada para a proposta A: mensagens e mudanças comuns podem levar até aproximadamente 3 segundos, além de rede/processamento, para aparecer. Não há requisito explícito de latência inferior a um segundo. Se esse requisito for exigido na aprovação, a recomendação para o evento completo passa a ser B. Isso não altera a recomendação A para presença isolada.
+O transporte será híbrido: REST para operações persistentes e recuperação; WebSocket para comunicação durante o evento. Não há polling HTTP de 3 s em operação normal de B. Continuarão necessários heartbeat de aplicação de 15 s, expiração lógica de 45 s, reconexão e sincronização por cursor, pois conexão aberta não garante presença nem entrega. A comparação A conserva a hipótese de polling de 3 s apenas como referência financeira/técnica. B oferece entrega imediata quando saudável, sem promessa de latência máxima absoluta.
 
 Entregas futuras:
 
@@ -85,7 +85,7 @@ Reusar Angular Router, Forms/ReactiveForms e Material; HttpClient; RxJS timer, e
 
 Não reutilizar page views como heartbeat, nem misturar presença efêmera com pedidos, clientes, crédito ou a tabela analytics. O esquema analytics não permite consultar um evento/usuário sem indexação adicional e gravaria histórico desnecessário se um heartbeat virasse um novo evento analítico.
 
-Para a recomendação são necessários **uma Lambda adicional e uma tabela adicional**, reunindo domínio de sorteio e presença. Uma segunda tabela exclusiva para presença não é necessária neste porte. Tecnicamente seria possível adaptar uma tabela existente, mas isso aumentaria acoplamento, permissões, retenção e risco de regressão.
+Para a opção B escolhida são necessários **duas Lambdas adicionais e uma tabela adicional**, reunindo domínio de sorteio e presença. Seguir o padrão de um diretório Go com `infra/` por Lambda: `back/sorteios/` para HTTP/WS e `back/sorteios_fanout/` para o worker. A tabela continua centralizada em `back/dynamoDB/`. Uma segunda tabela exclusiva para presença não é necessária neste porte; adaptar tabelas de clientes/pedidos aumentaria acoplamento, permissões, retenção e risco de regressão.
 
 ## 4. Duas arquiteturas propostas
 
@@ -139,7 +139,7 @@ Limites oficiais: conexão ociosa 10 min, duração 2 h, integração até 29 s,
 
 ## 5. Diagramas de arquitetura
 
-### A — recomendada
+### A — alternativa de comparação
 
 ```mermaid
 flowchart LR
@@ -154,7 +154,7 @@ flowchart LR
   L --> O[Logs com retencao]
 ```
 
-### B — alternativa com entrega de eventos
+### B — arquitetura híbrida escolhida
 
 ```mermaid
 flowchart LR
@@ -410,7 +410,7 @@ Sem evento: API/Lambda não têm custo fixo de instância quando não chamadas; 
 
 ## 9. Matriz de decisão ponderada
 
-Notas de 1 (pior) a 5 (melhor). Avaliação do escopo real deste evento, com chat a até 3 s como premissa. Menor custo de execução não equivale a menor esforço de construção.
+Notas de 1 (pior) a 5 (melhor). A matriz mantém os pesos solicitados e a comparação com chat a até 3 s como premissa de A. Ela evidencia o menor esforço de A; a decisão de produto desta revisão é B, pela preferência explícita por comunicação WebSocket isolada do restante da loja. Não alterar notas para apresentar B como se exigisse menos mudanças. Menor custo de execução não equivale a menor esforço de construção.
 
 | Critério | Peso | A | A ponderada | B | B ponderada | Justificativa baseada no projeto |
 |---|---:|---:|---:|---:|---:|---|
@@ -423,13 +423,13 @@ Notas de 1 (pior) a 5 (melhor). Avaliação do escopo real deste evento, com cha
 | Manutenibilidade | 5% | 5 | 0,25 | 3 | 0,15 | A mantém ferramentas atuais; B introduz tratamento adicional de órfãos, fila e falhas parciais |
 | **Resultado** | **100%** | | **4,45/5** | | **3,35/5** | Soma de nota × peso |
 
-Para presença isolada, a vantagem de simplicidade/reuso de A é ainda mais direta, e a economia de B é de centavos. Para latência obrigatória subsegundo, A com polling de 3 s deixa de satisfazer o produto: isso deve ser tratado como restrição eliminatória, não escondido numa nota de custo. A matriz não substitui esse requisito.
+Para presença isolada, a vantagem de simplicidade/reuso de A continua válida. A escolha B atende à prioridade estabelecida para o evento completo: WebSocket próprio para chat/presença/notificações, com administração no REST atual. Essa prioridade de produto é documentada separadamente da pontuação de esforço; B não dispensa as medidas de isolamento e recuperação descritas neste plano.
 
 ## 10. Recomendação fundamentada e experiência das páginas
 
 ### 10.1 Decisão
 
-Implementar A em etapas, com contratos HTTP e domínio desacoplados do transporte. Manter o chat e o sorteio funcionando na primeira versão aprovada, em vez de entregar apenas contador de presença. Instalar zero bibliotecas de runtime novas no Angular. Presença nominal em 15 s/expiração em 45 s, painel em 15 s, sync público/chat em 3 s. B permanece uma alternativa completa se medição ou requisito de latência justificar o esforço; não provisioná-la preventivamente.
+Implementar B em etapas, com gateway WebSocket exclusivo do sorteio e contratos REST no gateway já existente. Usar duas Lambdas em diretórios/estados Terraform próprios, uma tabela criada pelo módulo central de DynamoDB, fila/DLQ e outbox para entrega confiável. Não alterar o protocolo ou substituir o gateway REST da loja. Instalar zero bibliotecas de runtime novas no Angular. Presença nominal de aplicação em 15 s/expiração em 45 s; painel pode consultar/receber resumo em 15 s, e mensagens/rodadas são notificadas via WS. REST sync é usado na entrada, reconexão, identificação de lacunas e recuperação; não como polling contínuo de 3 s. A seção 16 detalha ownership Terraform e dependências de publicação.
 
 ### 10.2 Página pública Sorteio
 
@@ -580,6 +580,8 @@ TTL não é pontual: a AWS informa limpeza normalmente dentro de alguns dias. Qu
 
 Rotas propostas novas sob `/raffles` e `/admin/raffles`, relativas a `environment.apiUrl`. Nomes de UI são Sorteio/Sorteio gerenciar, independentemente do idioma interno da API. Gateway com `authorization = NONE` não dispensa validação própria nos handlers.
 
+Na B escolhida, mensagens e heartbeat seguem pelas actions WS; REST é obrigatório para metadados, join/tickets, administração e recuperação de snapshot/histórico. As rotas HTTP de envio/presença da comparação A são alternativas de contrato e não exigem polling HTTP paralelo em B. Se mantidas como fallback explícito, devem compartilhar identidade, sequência e idempotência com WS, sem duplicar presença ou mensagem.
+
 ### 13.1 Público e visitante autenticado pela credencial anônima
 
 | Método e caminho | Autorização | Função |
@@ -683,13 +685,14 @@ Todos os caminhos abaixo foram identificados no projeto. Alterações são futur
 | `site/src/app/shared/components/user-sidebar/user-sidebar.component.ts` | Item “Sorteio gerenciar” somente no conjunto admin |
 | `site/src/app/core/interceptors/spinner.interceptor.ts` | Respeitar HttpContext de background para heartbeat/sync; manter comportamento existente nas outras requisições |
 | `site/src/app/core/services/auth.service.ts` | Expor sinal Observable de logout/alteração de autenticação para serviços de sorteio; interromper sessões vinculadas ao sair, sem refatorar login geral |
-| `site/src/environments/environment.ts` | Configurações de intervalos/feature flag; base REST pode continuar apiUrl; B acrescentaria websocketUrl |
+| `site/src/environments/environment.ts` | Configurações de intervalos/feature flag e websocketUrl do serviço novo; base REST continua apiUrl |
 | `site/src/environments/environment.prod.ts` | Mesmos campos para produção; nenhum segredo no bundle |
-| `back/deploy_lambdas.py` | Incluir novo módulo na lógica de deployment REST; B precisa descobrir/buildar worker de entrypoint separado, definir ordem e pacote |
+| `back/deploy_lambdas.py` | Reutilizar descoberta/build atuais para sorteios e sorteios_fanout, ordenar dependências, propagar outputs necessários e publicar estágio REST quando sorteios mudar; build bootstrap/ZIP separado por diretório |
 | `back/test_deploy_lambdas.py` | Cobrir descoberta, empacotamento e publicação de rotas do módulo novo sem chamar AWS |
 | `back/DEPLOY_LAMBDAS.md` | Documentar novo módulo, ordem, variáveis, versões e rollback após implementação |
 | `site/version_local` | Incrementar somente ao preparar release futura; version_update é atualizado pelo deploy, não neste plano |
 | `back/dynamoDB/version_local` | Incrementar na release futura que adicionar a tabela; version_update permanece controle do deploy |
+| `back/dynamoDB/outputs.tf` | Acrescentar somente outputs da tabela/Stream de sorteios, mantendo os outputs atuais |
 
 Arquivos existentes apenas reutilizados/consultados, sem mudança necessária prevista: `site/src/app/core/services/credit-colore.service.ts`, `manual-orders.service.ts`, `core/guards/admin.guard.ts`, `core/guards/auth.guard.ts`, `core/core.module.ts`, `back/lambdas_gateway_externo/infra/main.tf` e `infra/terraform/main.tf`. Se a implementação escolher DTO mais enxuto para busca de usuários, uma alteração localizada em `back/credit_colore/internal/creditcolore/handlers.go`/routes e seu serviço pode ser justificada; não é requisito para a primeira entrega.
 
@@ -718,9 +721,9 @@ Os caminhos são propostas concretas, ainda inexistentes na análise. Arquivos l
 | `site/src/app/core/http/background-request.context.ts` | HttpContextToken compartilhado para dispensar spinner |
 | `site/src/app/core/services/raffle-api.service.ts` | Contratos HttpClient e headers corretos para cada credencial |
 | `site/src/app/core/services/raffle-presence.service.ts` | Lease, timer único, visibilidade, saída best effort, reconexão |
-| `site/src/app/core/services/raffle-sync.service.ts` | Consulta incremental, cursores e deduplicação de eventos |
+| `site/src/app/core/services/raffle-sync.service.ts` | Recuperação REST na entrada/reconexão/lacunas, cursores e deduplicação dos eventos recebidos via WS |
 | `site/src/app/core/services/raffle-identity.service.ts` | Persistência por evento, retomada, rotação/revogação e identidade de aba |
-| `site/src/app/core/services/raffle-websocket.service.ts` | Somente B: transporte socket/tickets/ack/reconexão |
+| `site/src/app/core/services/raffle-websocket.service.ts` | B escolhida: transporte socket/tickets/ack/reconexão |
 | `back/sorteios/go.mod` | Novo módulo Go e dependências isoladas |
 | `back/sorteios/go.sum` | Lock de dependências Go gerado na implementação |
 | `back/sorteios/main.go` | Entry point Lambda HTTP; B também faz dispatch de eventos WS |
@@ -740,14 +743,24 @@ Os caminhos são propostas concretas, ainda inexistentes na análise. Arquivos l
 | `back/sorteios/infra/version_local` | Versão do módulo a publicar |
 | `back/sorteios/infra/version_update` | Controle de versão publicada pelo deploy |
 | `back/sorteios/README.md` | Contratos, variáveis e operação do módulo |
-| `back/dynamoDB/sorteios.tf` | Tabela isolada, chaves, TTL, PITR opcional e Streams somente se B |
-| `back/sorteios/cmd/fanout/main.go` | Somente B: entrypoint worker Streams/SQS |
-| `back/sorteios/internal/sorteios/fanout.go` | Somente B: audiência, lotes, retries e recuperação |
-| `back/sorteios/infra/websocket.tf` | Somente B: gateway, rotas, worker, SQS/DLQ e permissões |
+| `back/dynamoDB/sorteios.tf` | Tabela isolada, chaves, TTL, PITR opcional e Streams de outbox; ownership somente neste estado |
+| `back/sorteios/internal/sorteios/fanout.go` | Audiência, lotes, retries e recuperação, compartilhados com o entrypoint do worker por fachada Go exportada |
+| `back/sorteios/pkg/worker/handler.go` | Fachada exportada do processamento Streams/SQS; permite reusar domínio interno sem duplicar regras ou importar pacote internal de outro módulo |
+| `back/sorteios/infra/websocket.tf` | Gateway WS exclusivo, rotas, integrações, deployment/stage e permissões de invocação/gestão de conexão |
+| `back/sorteios/infra/queues.tf` | Fila de jobs, DLQ e política de redrive do serviço; outputs consumidos pelo worker |
+| `back/sorteios_fanout/main.go` | Entry point independente da Lambda worker Streams/SQS, mantendo padrão bootstrap por diretório |
+| `back/sorteios_fanout/go.mod` | Dependências e referência local explícita ao módulo sorteios para a fachada worker; sem mudança nos módulos existentes |
+| `back/sorteios_fanout/go.sum` | Lock das dependências do worker |
+| `back/sorteios_fanout/infra/main.tf` | Lambda worker, IAM próprio e event source mappings DynamoDB/SQS |
+| `back/sorteios_fanout/infra/variables.tf` | Nomes/ARNs da tabela, stream, gateway e filas; entradas sem segredos no frontend |
+| `back/sorteios_fanout/infra/outputs.tf` | Nome/ARN do worker e identificadores operacionais |
+| `back/sorteios_fanout/infra/version_local` | Versão do worker a publicar pelo script atual |
+| `back/sorteios_fanout/infra/version_update` | Versão do worker publicada, controlada pelo deploy |
+| `back/sorteios_fanout/README.md` | Contratos, dependências e operação do worker |
 | `back/sorteios/load/presence.js` | Carga futura de 50/100/200 usuários HTTP |
-| `back/sorteios/load/event.js` | Carga futura de chat/sync/comandos e cenário WS se escolhido |
+| `back/sorteios/load/event.js` | Carga futura de chat/comandos/presença WS e recuperação REST |
 
-Testes novos previstos junto aos módulos: `raffle-presence.service.spec.ts`, `raffle-sync.service.spec.ts`, `raffle-identity.service.spec.ts`, `features/raffle/raffle-page/raffle-page.component.spec.ts`, `features/account/raffle-admin/raffle-admin.component.spec.ts`; backend `auth_test.go`, `draw_test.go`, `presence_test.go`, `chat_test.go`, `moderation_test.go` e `store_integration_test.go`, dentro de `back/sorteios/internal/sorteios/`. Incluir `raffle-websocket.service.spec.ts` e `fanout_test.go` somente se B for implementada.
+Testes novos previstos junto aos módulos: `raffle-presence.service.spec.ts`, `raffle-sync.service.spec.ts`, `raffle-identity.service.spec.ts`, `raffle-websocket.service.spec.ts`, `features/raffle/raffle-page/raffle-page.component.spec.ts`, `features/account/raffle-admin/raffle-admin.component.spec.ts`; backend `auth_test.go`, `draw_test.go`, `presence_test.go`, `chat_test.go`, `moderation_test.go`, `fanout_test.go` e `store_integration_test.go`, dentro de `back/sorteios/internal/sorteios/`, além de `back/sorteios_fanout/main_test.go` para dispatch dos eventos no entrypoint.
 
 ## 16. Recursos AWS a provisionar futuramente
 
@@ -770,6 +783,97 @@ Não criar nova distribuição CloudFront, Cognito, Function URL, Redis, contain
 IAM mínimo da Lambda A: GetItem/Query/PutItem/UpdateItem/DeleteItem/TransactWriteItems nos ARNs específicos da nova tabela; GetItem em role/users/customer-manual somente para validar origem/autorização, sem escrita; logs apenas no grupo do módulo. Operação de importação por ID deve ler chave real da base de origem — o backend não confia no nome do frontend. Buscar candidatos continua pelos endpoints administrativos existentes. Se BatchGet for usado, autorizar explicitamente o método nos recursos necessários.
 
 Em B, separar permissões de gestão de conexão `execute-api:ManageConnections` restritas à nova API/stage, SQS send/receive/delete/get attributes, Stream read no ARN específico, e escrita da outbox necessária. Não conceder `dynamodb:Scan`, `AmazonDynamoDBFullAccess`, `iam:*` ou `Resource:*` para funções de negócio. Retenção de log/rotas/políticas novas devem ter ownership Terraform definido para não conflitar com estados existentes do gateway.
+
+### 16.1 Modelo Terraform escolhido: seguir a organização atual
+
+Usar provider HashiCorp AWS compatível com `~> 5.0`, região `sa-east-1` e trava `allowed_account_ids` conforme os módulos atuais. Fixar lock ao implementar; não atualizar providers dos demais módulos. Manter build Linux AMD64, `provided.al2023`, binário `bootstrap`, ZIP por Lambda e `version_local`/`version_update`. Não introduzir CDK, SAM, Serverless Framework, um Terraform raiz para toda a aplicação ou migração global de estado.
+
+Organização proposta, ainda apenas documental:
+
+```text
+back/
+  dynamoDB/
+    sorteios.tf                   # tabela e stream do domínio
+    outputs.tf                    # acrescentar outputs do domínio
+    version_local
+    version_update
+  sorteios/
+    main.go                       # entrada HTTP/WS
+    go.mod
+    go.sum
+    internal/sorteios/            # domínio e handlers
+    pkg/worker/handler.go          # fachada compartilhada do worker
+    infra/
+      main.tf                     # Lambda, IAM e rotas REST novas
+      websocket.tf                # API WS, rotas, stage/deployment
+      queues.tf                   # SQS e DLQ
+      variables.tf
+      outputs.tf
+      version_local
+      version_update
+  sorteios_fanout/
+    main.go                       # entrada Streams/SQS
+    go.mod                        # referência local à fachada worker
+    go.sum
+    infra/
+      main.tf                     # worker, IAM e mappings
+      variables.tf
+      outputs.tf
+      version_local
+      version_update
+```
+
+Não executar comandos de criação/apply para produzir essa árvore nesta revisão. O próximo passo de implementação criará os arquivos somente quando essa etapa estiver autorizada.
+
+### 16.2 Ownership dos recursos: um único estado por recurso
+
+| Estado/módulo atual ou novo | Recursos que gerencia | Como se integra aos demais |
+|---|---|---|
+| `back/lambdas_gateway_externo/infra/` existente | Gateway REST `mundocolore-gateway` | Continua proprietário da API REST; o novo módulo apenas a consulta por data source, igual a analytics/DANFE |
+| `back/dynamoDB/` existente | Nova tabela sorteios, TTL, criptografia, Stream NEW_IMAGE e PITR se aprovado | Acrescentar somente recursos/outputs novos; não mudar chaves, billing mode, TTL ou streams de tabelas existentes |
+| `back/sorteios/infra/` novo | Lambda HTTP/WS, IAM próprio, recursos/métodos/integrações REST novos, gateway WS e rotas, stage/deployment WS, SQS/DLQ e log groups do módulo | Consome nome/ARN da tabela; exporta API ID/endpoints WS e ARNs das filas |
+| `back/sorteios_fanout/infra/` novo | Worker Lambda/IAM/log group, mapping Stream e mapping SQS | Consome Stream ARN, filas e endpoint de gestão de conexão; não recria tabela/API/filas |
+| `infra/terraform/` existente | Hospedagem Angular S3/CloudFront | Continua sem alteração estrutural obrigatória; websocketUrl vai na configuração pública do build |
+
+Dois arquivos `.tf` dentro da mesma pasta participam do mesmo estado Terraform; `websocket.tf` e `queues.tf` organizam o novo módulo, sem criar stacks separados por arquivo. Não declarar novamente o recurso do gateway REST já gerenciado por outro estado. Não criar um segundo `aws_api_gateway_stage` para o estágio REST `prod` existente. Para rotas com pai compartilhado, verificar existência/ownership antes de declarar o recurso `/admin`; reutilizar o pai quando já existir, evitando conflito de path.
+
+Comunicação entre módulos: usar outputs não sensíveis e data sources por nome/ID; o script de deploy obtém outputs e os passa como variáveis somente à etapa que precisa deles. Não é necessário acoplar os estados por `terraform_remote_state`, ler arquivos tfstate brutos nem copiar credenciais. Segredo JWT permanece variável sensível no fluxo já existente; `websocketUrl` é endereço público, sem segredo.
+
+### 16.3 Recursos Terraform concretos previstos
+
+- DynamoDB: um `aws_dynamodb_table` novo, separado dos loops de tabelas atuais, com `pk`/`sk`, `billing_mode = PAY_PER_REQUEST`, TTL `expiresAt` e `stream_enabled = true`, `stream_view_type = NEW_IMAGE`. Outputs de table name/ARN/stream ARN no módulo central.
+- REST: `data aws_api_gateway_rest_api` pelo nome atual; novos `aws_api_gateway_resource`, `aws_api_gateway_method`, `aws_api_gateway_integration` e `aws_lambda_permission` somente para endpoints do sorteio. CORS/OPTIONS e throttling exclusivos das rotas novas. Reusar o gateway, não duplicar sua definição.
+- WebSocket: `aws_apigatewayv2_api` com protocolo WEBSOCKET, nome exclusivo como `mundocolore-sorteios-ws` e seleção de rota por action. Adicionar `aws_apigatewayv2_integration`, `aws_apigatewayv2_route`, `aws_apigatewayv2_deployment` e `aws_apigatewayv2_stage`, além de permissões Lambda específicas. Routes connect/disconnect/default e as de aplicação pertencem somente a essa API.
+- Deployment WS: dependências explícitas das rotas/integrações e trigger derivado das definições relevantes; stage novo referencia o deployment correto. Alterar/voltar esse deployment não publica o estágio REST da loja.
+- Fila: `aws_sqs_queue` Standard de jobs e `aws_sqs_queue` de DLQ, com redrive e retenção definidas. Delay por mensagem somente para pequenas esperas até revealAt; não usar fila para agendar evento com dias de antecedência. Delay de até 15 minutos é o limite documentado; o desenho usa segundos. Fonte: [SQS delay queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html).
+- Worker: `aws_lambda_function`, role/policies e dois `aws_lambda_event_source_mapping`, um para o stream e outro para SQS. Stream filtra somente INSERT de entidade outbox, não cada heartbeat, não mensagens já materializadas e não exclusões TTL. Usar resposta parcial de lote, limites de retry/idade e destino de falha; entrega ao menos uma vez exige idempotência. Fonte: [Lambda e DynamoDB Streams](https://docs.aws.amazon.com/lambda/latest/dg/with-ddb.html).
+- SQS mapping: visibilidade da fila calculada em função do timeout/batching do worker, lotes pequenos e tratamento de falha por registro. Não usar uma única mensagem bloqueando a Lambda por toda a duração da animação.
+- Observabilidade: `aws_cloudwatch_log_group` por Lambda/API com retenção explícita, logs sem tokens/query sensível e métricas nativas. Não habilitar logs de payload completo.
+
+Configurações mínimas exportadas pelo módulo sorteios: `api_gateway_id` do REST usado pelo deploy, `websocket_api_id`, `websocket_url` WSS para o navegador, `websocket_management_endpoint` HTTPS para o SDK no backend, `jobs_queue_arn/url` e `dlq_arn`. Gerar endpoints a partir dos recursos/region/stage; não espalhar IDs fixos novos pelo código. Documentação de referência: [desenvolvimento WebSocket API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/websocket-api-develop.html) e [provider Terraform AWS 5.100 — API Gateway v2](https://registry.terraform.io/providers/hashicorp/aws/5.100.0/docs/resources/apigatewayv2_api). A sintaxe final deve ser validada contra a versão travada na implementação; não houve terraform init/validate/plan nesta revisão.
+
+### 16.4 Ordem de build e publicação no modelo existente
+
+```text
+1. back/dynamoDB          -> tabela nova e Stream
+2. back/sorteios          -> Lambda, REST novo, WS e filas
+3. back/sorteios_fanout   -> worker e mappings dos recursos anteriores
+4. site                  -> build com websocketUrl e publicação atual
+```
+
+Manter a ordem relativa exigida pelos módulos existentes e inserir essas dependências no script. A descoberta atual já reconhece cada nova pasta se houver go.mod, main.go e infra/main.tf; não é necessário adaptar o empacotamento para buscar cmd/fanout dentro da mesma pasta. O worker pode usar require/replace local explícito para o módulo sorteios, importando somente a fachada pública `pkg/worker`; não importar pacote `internal` de fora. Build deve acontecer com o checkout completo e não exige migração para go.work. Se código compartilhado do worker mudar, incrementar e publicar ambas as versões dependentes; testes do deploy precisam impedir worker antigo com domínio novo incompatível.
+
+O script atual só faz create-deployment REST explicitamente para payments/orders_danfe. Incluir sorteios nessa condição é uma alteração localizada necessária. Esse deployment deve ser executado apenas depois da aplicação das novas integrações, com revisão do diff e coordenação sobre o gateway compartilhado. Flags de seleção de módulo precisam detectar pré-requisitos ausentes e não acionar publicação ampla de módulos pendentes sem necessidade.
+
+Se worker/mappings ainda não estiverem saudáveis, a feature flag pública permanece desligada. Criar o stream não significa que o consumo está pronto; validar mapping antes de aceitar outbox de eventos reais. Não depender de LATEST na criação de mapping para não perder registros entre habilitação e consumo; avaliar TRIM_HORIZON com filtro/idempotência e janela de retenção apropriada, conforme [orientação de Streams](https://docs.aws.amazon.com/lambda/latest/dg/with-ddb.html).
+
+### 16.5 Critérios de revisão do Terraform e proteção da loja
+
+Na fase de implementação, aprovar somente plano aditivo esperado: recursos novos e integrações novas, sem destroy/replacement da API REST, tabelas da loja, Lambdas existentes, CloudFront ou bucket. Verificar que IAM/limits/configurações do sorteio têm escopo próprio. Não adicionar GSI/Stream/TTL a tabela de negócio existente para facilitar o módulo novo.
+
+O isolamento é de recursos e permissões, não de conta: cotas regionais de Lambda e consumo da conta continuam compartilhados. Configurar limites após verificar disponibilidade, sem reservar capacidade excessiva que prejudique checkout. Teste de regressão deve incluir login, catálogo e checkout, além do sorteio, após a publicação REST. Rollback pode desabilitar feature flag/mappings e voltar artefatos/deployment WS sem destruir dados; mudanças REST precisam preservar rotas de outras funcionalidades.
+
+**Escopo desta autorização documental:** incorporar a opção B e seu desenho Terraform. Não foram criados `.tf`, Lambdas, filas, gateways ou dependências, e não foi executado deploy. Permanecem válidas as restrições da etapa original até autorização para implementação.
 
 ## 17. Autenticação, autorização e moderação
 
@@ -803,7 +907,7 @@ Uma aba nova cria lease própria. Gerar identificador de montagem em memória ev
 
 Limites propostos a validar na carga: payload de entrada 4 KiB, nome 1–40 caracteres visíveis com trim/controle removido, chat até 500 caracteres; limite por visitante de seis mensagens/minuto com burst de duas e limite total inicial da sala de 30/minuto. Volume financeiro típico assumido é 12/minuto. Usar contador curto/condicional por janela para rotas de escrita sujeitas a abuso, contabilizando suas escritas adicionais na margem. Não armazenar histórico infinito desses contadores.
 
-REST do módulo: avaliar 200 req/s sustentadas e burst 400 para o evento completo; média esperada em 200/60 é perto de 80 req/s. Reservar concorrência da Lambda apenas após verificar capacidade compartilhada para não prejudicar checkout. Join deve suportar 200 entradas com jitter de 0–3 s, inclusive uma rede NAT; não aplicar limite IP baixo que exclua todo o evento. Penalizações progressivas por IP/credencial apenas após detectar excesso. Gateway throttling é proteção de estágio, não rate limit individual garantido. WAF é opção posterior, com custo/ownership próprios; não pressupor que já existe nem criar por padrão.
+Avaliar limites por transporte: REST cobre rajadas de join/tickets/admin/recuperação; WS cobre cerca de 13,3 heartbeats/s para 200 conexões e fanout de mensagens/rodadas. O modelo A de comparação geraria perto de 80 requests HTTP/s com sync3, mas esse polling não faz parte de B. Um ponto inicial para teste de rajada REST é 200 req/s e burst 400, ajustado após medir uso compartilhado; não alterar limites globais do gateway sem revisão. Reservar concorrência da Lambda apenas após verificar capacidade compartilhada para não prejudicar checkout. Join deve suportar 200 entradas com jitter de 0–3 s, inclusive uma rede NAT; não aplicar limite IP baixo que exclua todo o evento. Penalizações progressivas por IP/credencial apenas após detectar excesso. Gateway throttling é proteção de estágio, não rate limit individual garantido. WAF é opção posterior, com custo/ownership próprios; não pressupor que já existe nem criar por padrão.
 
 Dados públicos limitados a apelidos e nomes de participantes expressamente cadastrados para exibição. Acesso à lista completa de presença e atributos internos fica com admin; o público recebe total e nomes do palco/ganhadores conforme regras do evento. Retenção de IP mínima para o bloqueio; hashes de IP também podem ser dados pessoais e devem receber controles. Sem fingerprint invasivo. Auditoria de ganhadores pré-definidos/moderação acessível apenas a admins.
 
@@ -869,9 +973,9 @@ Carga somente após aprovação da implementação, em ambiente isolado e com li
 1. Smoke com 10 usuários por 5 min, validar métricas e ausência de gravações em tabelas de negócio.
 2. Execuções de 50 e 100, depois 200 usuários, por 30 e 60 min; entrada em uma rajada de 200 e também entrada distribuída em 3 s. Usar credenciais diferentes e incluir uma mesma rede NAT simulada.
 3. Perfil de presença: usuários inativos com heartbeat15; painel15; 20% hidden; duplicar abas de 20 usuários sem contar como pessoas novas; parte autenticada no mesmo userId em outro dispositivo.
-4. Perfil completo: sync3, 12 mensagens/minuto por sala em média e rajadas até limite proposto, cinco rodadas/um pré-definido, moderação e bloqueios durante a carga.
+4. Perfil completo B: conexões WS, heartbeat15, 12 mensagens/minuto por sala em média e rajadas até limite proposto, cinco rodadas/um pré-definido, moderação/bloqueios e recuperação REST durante a carga. Sync HTTP3 pertence somente ao benchmark comparativo A, não à operação normal B.
 5. Derrubar rede de 20%, suprimir leave/disconnect, retomar depois de 2 min, gerar F5, latência 2–5 s, 429/5xx injetados, seq fora de ordem e expiração de credencial.
-6. B, se escolhido: fanout para 200, destinatários retidos, 410, retries, fila duplicada, conexão silenciosa órfã, recuperação de gaps.
+6. B escolhida: fanout para 200, destinatários retidos, 410, retries, fila duplicada, conexão silenciosa órfã, recuperação de gaps e REST existente sob operação normal da loja.
 
 Métricas: invocações/duração/concurrency/cold starts Lambda, 4xx/5xx/429 e latência API, consumed RRU/WRU/throttling DDB, tamanho de Query/páginas, volume de logs, bytes de saída, erro de contagem e atraso observado de chat/resultado. B inclui minutos/mensagens WS, backlog, DLQ e tempo de fanout.
 
@@ -883,11 +987,11 @@ Planejamento apenas: nenhum comando de build/deploy/AWS foi executado. A sequên
 
 1. Aprovar escopo/premissas, especialmente latência3, regra de elegibilidade e pré-definição. Isolar diff do novo módulo e registrar baseline das alterações locais existentes.
 2. Implementar/testar localmente; preparar feature flag de sorteio desabilitada. Validar Terraform plan sem alteração das tabelas atuais nem recursos substituídos da loja.
-3. Provisionar tabela nova antes da Lambda; publicar handlers e novas rotas REST. Adaptar `back/deploy_lambdas.py` para deployment do estágio também com sorteios. Coordenar deployment do gateway compartilhado para não publicar mudanças alheias sem revisão.
+3. Provisionar tabela/Stream, depois sorteios com handlers/REST/WS/filas, e depois sorteios_fanout com mappings; confirmar saúde antes de publicar frontend, conforme seção16. Adaptar `back/deploy_lambdas.py` para deployment REST também com sorteios e dependências entre módulos. Coordenar deployment do gateway compartilhado para não publicar mudanças alheias sem revisão.
 4. Validar endpoints e CORS em homologação com usuários sintéticos e fazer teste de carga. Configurar limites/retentividade antes do link público ser divulgado.
 5. Publicar frontend por último pelo fluxo de versões existente; invalidar apenas assets/HTML conforme fluxo atual, sem cache de respostas privadas.
 6. Habilitar flag para admin de teste, criar evento pequeno e fazer smoke. Depois habilitar evento público e observar métricas no período; não confundir ativação com publicação automática de qualquer evento draft.
-7. B, se escolhido: provisionar API WS, worker/fila/streams depois da tabela e validar replay/DLQ antes de liberar URL do socket.
+7. B escolhida: seguir ordem tabela → sorteios/REST/WS/filas → sorteios_fanout/mappings → frontend, conforme seção 16; validar replay/DLQ antes de liberar o evento público.
 
 Rollback: fechar/pausar evento com registro, desabilitar flag e novas entradas; restaurar build frontend anterior e ZIP/código Lambda anterior compatível com esquema aditivo. Restaurar deployment REST anterior se a falha estiver nas rotas, cuidando das demais mudanças da API. Não destruir a tabela ou apagar ganhadores/chat/auditoria durante rollback. Mensagens/credenciais de schema novo precisam continuar rejeitadas com erro compreensível por versões antigas; preferir avanço corretivo se já houver rodada publicada.
 
@@ -912,7 +1016,7 @@ Horas de engenharia para implementação futura por profissional familiar com o 
 | Homologação, release documentada e rollback | 4–6 |
 | **Total evento completo A** | **92–142 h** |
 
-Equivale aproximadamente a 12–18 dias úteis de 8 h, sem depender de delegação ou trabalho paralelo. Presença isolada em uma página existente, sem chat/sorteio/admin completos: aproximadamente **20–32 h**. B para o evento completo acrescenta cerca de **20–32 h** para socket/tickets, gateway, fanout/outbox/fila e testes de recuperação: **112–174 h**. Presença isolada B: aproximadamente **28–44 h**. Mudança de SDK apenas no módulo novo, se escolhida, cabe na margem da base de backend; migração de SDK/framework da aplicação inteira não está incluída.
+O subtotal A equivale aproximadamente a 12–18 dias úteis de 8 h, como referência. **Para B escolhida, usar o total de 112–174 h, aproximadamente 14–22 dias úteis**, acrescentando 20–32 h de socket/tickets, gateway, fanout/outbox/fila, integração entre os dois módulos Terraform e testes de recuperação ao subtotal da tabela. Presença isolada B seria 28–44 h. O uso do modelo atual de Terraform reduz mudanças estruturais, mas não elimina o trabalho de conexão/reentrega. SDK somente nos módulos novos cabe na margem de backend; migração de SDK/framework da aplicação inteira não está incluída.
 
 ## 22. Riscos e mitigações
 
@@ -939,46 +1043,44 @@ Equivale aproximadamente a 12–18 dias úteis de 8 h, sem depender de delegaç�
 | Eventos perdidos em B | Outbox, fila, DLQ, idempotência e sync por cursor; não depender apenas de push |
 | Estimativa AWS difere da fatura | Tarifas regionais, colunas sem franquia, medir bytes/duração, saldo de Billing e margem |
 
-## 23. Pseudocódigo da solução recomendada
+## 23. Pseudocódigo da solução B escolhida
 
 Trechos conceituais para orientar implementação; não são código inserido no projeto e omitem DTOs/erros acessórios. Usar APIs disponíveis no Angular 14/RxJS 7.5.
 
-### 23.1 Um ciclo de presença por montagem
+### 23.1 Um ciclo WebSocket por montagem
 
 ```text
 onPageEnter(publicId):
   stopPreviousRun()
   criar runId e Subject stop$ exclusivos desta montagem
-  join com resumeCredential opcional e nome escolhido
-  persistir apenas credenciais desta identidade/evento
-  marcar Conectado com serverNow/onlineUntil confirmados
+  REST join com resumeCredential opcional e nome escolhido
+  persistir apenas credenciais desta identidade/evento e obter ticket curto
   instalar visibilitychange, pagehide, pageshow e storage/logout
-
-  timer(faseAleatoria0a15s, 15s)
-    -> exhaustMap:
-         se prazo da credencial expirou: parar e pedir reentrada
-         heartbeat(sessionId, generation, ++seq, visibilityState)
-           com HttpContext BACKGROUND = true
-           timeout de request
-           retry somente network/429/5xx, com jitter/backoff e limite
-           catchError dentro do request:
-             se 401/403: encerrar sessão e atualizar estado
-             senão: marcar confirmação pendente e retornar EMPTY
-    -> takeUntil(stop$)       # cancela fonte E request em andamento
-    -> atualizar lastSeen/onlineUntil da resposta
-
+  abrir WebSocket com ticket; onopen enviar hello com cursores/version
+  aguardar snapshot/ack do servidor; onopen isolado não confirma presença
+  marcar Conectado somente com serverNow/onlineUntil confirmados
+  criar um único timer de 15 s com fase/jitter limitado:
+    se socket aberto e sem presença anterior aguardando ack:
+      enviar presence com sessionId, generation, seq e visibilityState
+    receber presence.ack e atualizar lastSeen/onlineUntil
+    se prazo onlineUntil venceu: exibir Sem confirmação recente
+  processar chat.message, round.scheduled, round.result e event.closed:
+    deduplicar por messageId/version; recuperar lacuna por REST sync
   ao visibilitychange/online:
-    solicitar confirmação pelo mesmo fluxo coordenado, sem novo timer
-  ao perder prazo onlineUntil:
-    UI = Sem confirmação recente, mesmo que navigator.onLine seja true
+    coordenar confirmação no mesmo fluxo e recuperar snapshot quando necessário
+  ao close/error inesperado:
+    invalidar socket/ack pendentes; parar timer anterior
+    backoff com jitter 1–30 s; REST ticket novo; reconectar e hello
+    se credencial expirou/bloqueada: parar sem retry infinito
 
 onPageLeave():
   invalidar runId e emitir stop$; remover todos listeners
+  fechar socket; cancelar timer, backoff e requests desta montagem
   tentar fetch keepalive POST leave com Bearer e body pequeno
   ignorar falha de saída; expiração lógica cobre o caso
 ```
 
-`exhaustMap` evita empilhar heartbeats se um request demorar. Retry permanece dentro do inner Observable para não encerrar o timer após uma falha. Respostas de runId anterior são descartadas. Em Angular 14, usar OnDestroy/Subject em vez de APIs de lifecycle recentes.
+Manter uma conexão e um timer por montagem. Uma reconexão cria geração/socket novo e invalida callbacks antigos; resposta de socket/runId anterior não altera a sessão atual. Requests REST de tickets/snapshot podem usar exhaustMap e retry limitado no inner Observable; timers e backoff terminam com OnDestroy/Subject, compatíveis com Angular 14. Não enviar heartbeat HTTP e WS em paralelo como dois relógios independentes da mesma lease.
 
 `sendBeacon` não permite definir Authorization arbitrário; não colocar Bearer no body/URL só para usá-lo. O fetch keepalive permite headers, mas ainda está sujeito a CORS, quotas e encerramento do navegador. Saída Angular normal pode usar HttpClient se houver tempo; nenhuma modalidade de leave é garantia de desconexão. Não usar beforeunload como mecanismo principal.
 
@@ -986,7 +1088,8 @@ onPageLeave():
 
 ```text
 handlePresence(request):
-  identity = validar bearer opaco -> evento e visitante existentes
+  identity = buscar connectionId do contexto WS -> sessão e visitante existentes
+  validar também prazo de autorização e geração da conexão
   validar evento aberto, token não expirado, ban de visitante/IP
   validar sessionId pertence à identity e generation é atual
   now = relogioServidor()
@@ -1023,10 +1126,19 @@ startRound(admin, eventId, requestId, expectedVersion):
     exigir alvo elegível e não reservado
     reservar alvo; gravar round privado e timestamps
     atualizar estado/version do evento
+    gravar outbox de rodada agendada e job de revelação
     gravar recibo requestId
   retornar somente roundId, startAt, revealAt e estado público
 
-sync(visitor, cursors):
+workerReveal(job):
+  validar job/outbox, eventId, roundId e geração
+  se serverNow < revealAt:
+    reenfileirar com delay calculado e finalizar esta invocação
+  transação idempotente publica alvo reservado, elegibilidade e próxima posição
+  gravar outbox do resultado na mesma transação
+  retornar; broadcast é feito pelo fluxo de entrega da outbox
+
+syncREST(visitor, cursors):
   validar visitante, evento e bans
   se rodada pendente E serverNow >= revealAt:
     transação idempotente:
@@ -1052,6 +1164,7 @@ sendMessage(visitor, messageId, text):
     gravar mensagem no canal autorizado
     gravar recibo idempotente
     se muted: gravar cópia SELF do visitante
+    gravar outbox para entrega dirigida pelo worker
   retornar accepted e createdAt uniformes
 
 readMessages(viewer):
@@ -1062,6 +1175,31 @@ readMessages(viewer):
   retornar cursores independentes, sem flags de moderação ao remetente
 ```
 
+### 23.5 Outbox, fila e fanout sem espera contínua
+
+```text
+onStream(records):
+  aceitar apenas INSERT de entity_type = outbox
+  para cada registro:
+    montar job com messageId, eventId, tipo e notBefore
+    enviar SQS com delay limitado se necessário
+  retornar falhas parciais; duplicatas serão idempotentes
+
+onQueue(job):
+  se job já processado: confirmar sem repetir transição
+  se notBefore ainda está no futuro: reprogramar sem dormir na Lambda
+  se reveal: executar a mesma finalização transacional do domínio
+  se broadcast:
+    obter conexões/leases válidas do evento por Query
+    selecionar destinatários conforme permissão atual e canal
+    enviar via PostToConnection em lotes com concorrência limitada
+    410: invalidar somente conexão/geração correspondente
+    falha transitória: repetir destinatários pendentes, com limite/DLQ
+  registrar progresso/entrega e retornar
+```
+
+O worker reutiliza a fachada de domínio exportada por `back/sorteios/pkg/worker/handler.go`; sua Lambda, pacote e Terraform ficam em `back/sorteios_fanout/`. Duplicatas de transporte ainda podem chegar: o navegador deduplica por messageId/roundId, e transações impedem repetir uma vitória. Cursores REST corrigem perda de mensagens, sem reiniciar o sorteio.
+
 ## 24. Plano em etapas pequenas e respostas finais
 
 ### 24.1 Sequência futura de implementação
@@ -1069,14 +1207,14 @@ readMessages(viewer):
 1. Fechar DTOs, regras de elegibilidade, tempos e critérios de aceite, com este documento aprovado. Produzir testes dos invariantes de identidade/ganhador antes de expor rotas.
 2. Criar módulo Go, tabela nova e contratos base de evento, com validação JWT/admin e DTO público. Primeiro incremento verificável: criar draft e consultar metadados públicos sem vazar configuração.
 3. Implementar participantes de três origens e deduplicação por origem/pessoa canônica. Incremento verificável: mesma importação não gera concorrente duplicado.
-4. Implementar join anônimo, credencial/lease, heartbeat, leave e painel; verificar F5, duas abas e desconexão silenciosa. Expor indicador de conexão confiável.
+4. Implementar join anônimo, tickets, gateway WS, conexão/lease, heartbeat de aplicação, leave e painel; verificar F5, duas abas e desconexão silenciosa. Expor indicador de conexão confiável somente após confirmação.
 5. Implementar gerenciamento Angular e item de menu admin. Conferir acesso direto à rota/API por não admin.
 6. Implementar reserva transacional, resultados pré-definidos, várias posições e máquina de estados com testes de concorrência. Verificar que vencedor não sai antes do prazo.
-7. Implementar página pública com palco/animação/fogos, sync3 e recuperação de estado. Verificar modo reduzido e celular.
-8. Implementar chat incremental, mute, bans token/IP e auditoria; validar isolamento entre público, autor e admin, inclusive mensagens antigas e reconexão.
+7. Implementar worker, stream de outbox, fila/DLQ e publicação dirigida de rodada/resultado; testar job duplicado e reconexão antes da liberação pública.
+8. Implementar página pública com palco/animação/fogos, eventos WS e recuperação REST; chat dirigido, mute, bans token/IP e auditoria. Validar modo reduzido, celular e isolamento entre público, autor e admin, inclusive mensagens antigas/reconexão.
 9. Integrar contexto sem spinner, logout/visibilidade e compartilhamento do link. Concluir testes unitários e integração de fluxos críticos.
 10. Executar carga escalonada, ajustar memória/limites por métricas e atualizar orçamento. Homologar release/rollback.
-11. Publicar somente após aprovação da implementação/implantação cabível, habilitar gradualmente e observar um evento piloto. B só entra no plano de execução se requisito/medição mudar a escolha.
+11. Publicar B na ordem e ownership Terraform da seção 16 somente após autorização da implementação/implantação cabível, habilitar gradualmente e observar um evento piloto. A permanece documentada como comparação e não será provisionada em paralelo.
 
 Não é necessário concluir etapas futuras em produção para revisar cada incremento; usar ambiente isolado. Não instalar bibliotecas ou criar recursos antes da aprovação desta fase de planejamento.
 
@@ -1084,16 +1222,17 @@ Não é necessário concluir etapas futuras em produção para revisar cada incr
 
 | Pergunta | Resposta |
 |---|---|
-| Qual solução é mais adequada neste projeto? | **A**, com heartbeat15 + sync/chat3, desde que latência de poucos segundos seja aceita. **B** se for obrigatório push subsegundo |
+| Qual solução foi escolhida? | **B híbrida**, por orientação do usuário: WS exclusivo do sorteio para presença/chat/notificações e REST existente para cadastro/admin/entrada/recuperação |
 | Qual exige menos alterações no Angular? | **A**; reutiliza HttpClient/RxJS já presentes |
 | Qual reutiliza mais recursos? | **A**, especialmente gateway REST, deploy e padrão de página pública com timer |
 | Qual tem menor custo mensal de consumo AWS? | **B** no perfil modelado; aproximadamente US$ 0,63 completo contra US$ 2,39 em A para 200/60, antes de benefícios e margem |
-| Melhor equilíbrio custo/precisão/esforço? | **A com 15 s**, expiração lógica45 e consulta administrativa15; sync3 trata fluidez do evento separadamente |
+| Melhor equilíbrio para a prioridade definida? | **B híbrida**, com heartbeat de aplicação15, expiração lógica45, chat/rodadas por push e recuperação REST; A continua exigindo menos esforço inicial |
 | É possível dentro do Free Tier? | Parte do consumo pode caber, mas saldo/elegibilidade não foram confirmados. DDB sob demanda continua pago; desembolso zero exige créditos elegíveis ou desenho provisionado/benefícios suficientes, com limitações de pico |
-| Quantas Lambdas novas? | **1 em A**. B: **1 para presença isolada**, **2 para evento completo** incluindo worker, sem Lambda contínua |
+| Quantas Lambdas novas? | **2 em B completo**, nos módulos sorteios e sorteios_fanout, sem Lambda contínua; 1 tabela e 1 gateway WS novos |
 | Nova tabela é realmente necessária? | Não por limitação da AWS, mas **1 nova tabela é recomendada** pelo esquema/retenção/permissões atuais; ela atende sorteio+presença+chat. Não precisa de segunda tabela só de presença |
 | Quais bibliotecas Angular instalar? | **Nenhuma**. Novos módulos Go usam dependências equivalentes às existentes e avaliadas na implementação |
-| Tempo de implementação? | A completo **92–142 h**; só presença **20–32 h**. B completo **112–174 h** |
+| Tempo de implementação? | **B completo: 112–174 h**, aproximadamente 14–22 dias úteis de 8 h; estimativa inclui infraestrutura no modelo Terraform atual |
+| Como o Terraform seguirá o modelo atual? | Tabela em back/dynamoDB, uma pasta Go/infra por Lambda, provider/região/trava de conta existentes, gateway REST consultado por data source e WS gerenciado pelo módulo novo; detalhes na seção16 |
 | Tempo máximo para identificar desconexão? | Janela lógica **até cerca de 45 s desde a última confirmação**; painel pode refletir em **até cerca de 60 s + latência**, com serviço saudável. Leave/disconnect podem antecipar, sem garantia; indisponibilidade geral não tem teto absoluto |
 
-**Condição para avançar:** aguardar aprovação deste plano antes de implementar. Nesta etapa, a única criação/alteração autorizada é este documento Markdown; sem mudanças no código, instalação, deploy ou provisionamento.
+**Atualização em 28/12/2026:** implementação e publicação autorizadas pelo usuário e concluídas via `back/Publicar atualizacoes.bat`, com teste funcional na AWS e limpeza do evento técnico. As restrições documentais acima registram a fase anterior. Consultar `docs/PUBLICACAO-SORTEIOS.md` para versões, endereços e limites operacionais atuais.

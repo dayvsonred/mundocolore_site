@@ -8,6 +8,7 @@ import { HttpEvent } from '@angular/common/http';
 import { tap } from 'rxjs/operators';
 
 import { SpinnerService } from './../services/spinner.service';
+import { BACKGROUND_REQUEST } from '../http/background-request.context';
 
 @Injectable()
 export class SpinnerInterceptor implements HttpInterceptor {
@@ -15,6 +16,8 @@ export class SpinnerInterceptor implements HttpInterceptor {
     constructor(private spinnerService: SpinnerService) { }
 
     intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+
+        if (req.context.get(BACKGROUND_REQUEST)) return next.handle(req);
 
         this.spinnerService.show();
 

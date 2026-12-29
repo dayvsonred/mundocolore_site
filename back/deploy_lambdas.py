@@ -93,6 +93,8 @@ def read_version(path: Path) -> str:
 
 
 def discover_modules(selected_names: set[str] | None = None) -> list[LambdaModule]:
+    if selected_names and selected_names & {"sorteios", "sorteios_fanout"}:
+        selected_names = selected_names | {"sorteios", "sorteios_fanout"}
     modules: list[LambdaModule] = []
     for root in sorted(path for path in BACKEND_DIR.iterdir() if path.is_dir()):
         infra = root / "infra"
@@ -264,6 +266,7 @@ def deploy_terraform_directory(
             env=env,
             dry_run=dry_run,
         )
+        review_saved_plan(label, infra, plan_path, env=env, dry_run=dry_run)
         run_command(
             ["terraform", "apply", "-input=false", PLAN_FILE_NAME],
             infra,
@@ -273,6 +276,35 @@ def deploy_terraform_directory(
     finally:
         if not dry_run and plan_path.exists():
             plan_path.unlink()
+
+
+def review_saved_plan(label: str, infra: Path, plan_path: Path, *, env: dict[str, str], dry_run: bool) -> None:
+    """Inspect actions without printing the plan JSON (which contains sensitive values)."""
+    if dry_run:
+        return
+    result = subprocess.run(
+        resolve_command(["terraform", "show", "-json", plan_path.name]),
+        cwd=infra, env=env, check=True, capture_output=True, text=True, encoding="utf-8",
+    )
+    changes = json.loads(result.stdout).get("resource_changes", [])
+    blocked = []
+    counts = {"create": 0, "update": 0, "delete": 0}
+    for resource in changes:
+        if resource.get("mode", "managed") != "managed":
+            continue
+        actions = resource.get("change", {}).get("actions", [])
+        for action in counts:
+            counts[action] += actions.count(action)
+        if "delete" not in actions:
+            continue
+        address = resource.get("address", "")
+        normal_asset_rotation = label == "frontend" and address.startswith("aws_s3_object.site_build_files[")
+        websocket_release = label == "sorteios" and resource.get("type") == "aws_apigatewayv2_deployment"
+        if not normal_asset_rotation and not websocket_release:
+            blocked.append(address)
+    print(f"[{label}] Plano conferido: {counts['create']} criar, {counts['update']} atualizar, {counts['delete']} remover/rotacionar.")
+    if blocked:
+        raise RuntimeError("Plano bloqueado: remocao/substituicao fora dos artefatos de release: " + ", ".join(blocked))
 
 
 def deploy_terraform(module: LambdaModule, *, env: dict[str, str], dry_run: bool) -> None:
@@ -293,9 +325,15 @@ def mark_as_deployed(module: LambdaModule, *, dry_run: bool) -> None:
 
 
 def deploy_module(module: LambdaModule, *, env: dict[str, str], dry_run: bool) -> None:
+    env = env.copy()
+    if module.name == "sorteios_fanout":
+        for output_name in ("websocket_api_id", "websocket_management_endpoint", "websocket_stage"):
+            env[f"TF_VAR_{output_name}"] = terraform_output(
+                output_name, BACKEND_DIR / "sorteios" / "infra", env=env, dry_run=dry_run
+            )
     build_lambda(module, env=env, dry_run=dry_run)
     deploy_terraform(module, env=env, dry_run=dry_run)
-    if module.name in {"payments", "orders_danfe"}:
+    if module.name in {"payments", "orders_danfe", "sorteios"}:
         gateway_id = terraform_output(
             "api_gateway_id",
             module.infra,
@@ -335,6 +373,11 @@ def pending_modules(modules: list[LambdaModule]) -> list[LambdaModule]:
             pending.append(module)
         else:
             print(f"[{module.name}] Ignorada: versao {module.local_version} ja publicada.")
+    if any(module.name == "sorteios" for module in pending):
+        for module in modules:
+            if module.name == "sorteios_fanout" and module not in pending:
+                print("[sorteios_fanout] Rebuild obrigatorio: dominio compartilhado de sorteios mudou.")
+                pending.append(module)
     return pending
 
 
@@ -455,7 +498,24 @@ def deploy_frontend(
 def deployment_order(module: LambdaModule) -> tuple[int, str]:
     if module.name == "send_email":
         return (0, module.name)
+    if module.name == "sorteios_fanout":
+        return (2, module.name)
     return (1, module.name)
+
+
+def raffle_frontend_dependencies_ready(modules: list[LambdaModule]) -> bool:
+    """Do not publish the new frontend ahead of unselected raffle dependencies."""
+    selected = {module.name for module in modules}
+    for name in ("sorteios", "sorteios_fanout"):
+        infra = BACKEND_DIR / name / "infra"
+        if not (infra / "version_local").exists():
+            continue
+        local = read_version(infra / "version_local")
+        deployed = read_version(infra / "version_update")
+        if parse_version(local, infra / "version_local") > parse_version(deployed, infra / "version_update") and name not in selected:
+            print(f"[frontend] Publicacao adiada: inclua o modulo pendente {name} na selecao de Lambdas.")
+            return False
+    return True
 
 
 def parse_args() -> argparse.Namespace:
@@ -513,6 +573,8 @@ def main() -> int:
         pending_lambdas.sort(key=deployment_order)
         dynamodb_pending = is_stage_pending(dynamodb_stage)
         frontend_pending = is_stage_pending(frontend_stage)
+        if frontend_pending:
+            frontend_pending = raffle_frontend_dependencies_ready(modules)
 
         if not dynamodb_pending and not pending_lambdas and not frontend_pending:
             print(
@@ -523,7 +585,7 @@ def main() -> int:
         required_tools = {"terraform"}
         if pending_lambdas:
             required_tools.add("go")
-        if any(module.name in {"payments", "orders_danfe"} for module in pending_lambdas):
+        if any(module.name in {"payments", "orders_danfe", "sorteios"} for module in pending_lambdas):
             required_tools.add("aws")
         if frontend_pending:
             required_tools.update({"npm", "aws"})
@@ -588,6 +650,16 @@ def main() -> int:
                     frontend_pending = False
 
         for module in pending_lambdas:
+            if module.name in {"sorteios", "sorteios_fanout"} and "dynamodb" in failures:
+                failures.append(module.name)
+                frontend_pending = False
+                print(f"[{module.name}] Nao publicado: etapa DynamoDB falhou.", file=sys.stderr)
+                continue
+            if module.name == "sorteios_fanout" and "sorteios" in failures:
+                failures.append(module.name)
+                frontend_pending = False
+                print("[sorteios_fanout] Nao publicado: sorteios falhou.", file=sys.stderr)
+                continue
             try:
                 module_env = env.copy()
                 if module.name == "login":
@@ -601,8 +673,10 @@ def main() -> int:
                     module_env["TF_VAR_mailjet_secret_key"] = mailjet_secret_key
                 deploy_module(module, env=module_env, dry_run=args.dry_run)
                 successful.append(module.name)
-            except (OSError, subprocess.CalledProcessError) as error:
+            except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
                 failures.append(module.name)
+                if module.name in {"sorteios", "sorteios_fanout"}:
+                    frontend_pending = False
                 detail = (
                     f"codigo {error.returncode}"
                     if isinstance(error, subprocess.CalledProcessError)

@@ -6,6 +6,7 @@ import { AuthGuard } from './core/guards/auth.guard';
 import { AnalyticsService } from './core/services/analytics.service';
 
 const appRoutes: Routes = [
+  { path: 'sorteio', loadChildren: () => import('./features/raffle/raffle.module').then(m => m.RaffleModule) },
   { path: 'cadastro-cliente-externo', loadChildren: () => import('./features/external-registration/external-registration.module').then(m => m.ExternalRegistrationModule) },
   { path: 'pedido-publico', loadChildren: () => import('./features/public-order/public-order.module').then(m => m.PublicOrderModule) },
   {
@@ -78,7 +79,7 @@ export class AppRoutingModule {
       .subscribe((event) => {
         const url = event.urlAfterRedirects || event.url;
         const route = url.split('?')[0].split('#')[0] || '/home';
-        if (route.startsWith('/pedido-publico/')) return;
+        if (route.startsWith('/pedido-publico/') || route.startsWith('/sorteio/')) return;
         this.analyticsService.trackPageView(route).subscribe();
       });
   }

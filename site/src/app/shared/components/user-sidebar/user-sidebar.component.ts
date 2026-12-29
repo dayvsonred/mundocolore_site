@@ -20,6 +20,7 @@ export class UserSidebarComponent implements OnInit {
   mobileMenuOpen = false;
 
   private readonly adminMenuItems: MenuItem[] = [
+    { label: 'Sorteio gerenciar', route: '/minha-conta/sorteios', icon: 'celebration' },
     { label: 'Lista usuarios', route: '/minha-conta/lista-usuarios', icon: 'people' },
     { label: 'Pedidos', route: '/minha-conta/lista-pedidos', icon: 'receipt_long' },
     { label: 'Pedidos manuais', route: '/minha-conta/pedidos-manuais', icon: 'playlist_add' },

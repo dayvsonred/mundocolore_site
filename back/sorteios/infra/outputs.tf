@@ -1,0 +1,9 @@
+output "api_gateway_id" { value = data.aws_api_gateway_rest_api.gateway.id }
+output "websocket_api_id" { value = aws_apigatewayv2_api.sorteios.id }
+output "websocket_url" { value = "${aws_apigatewayv2_api.sorteios.api_endpoint}/${var.websocket_stage}" }
+output "websocket_management_endpoint" { value = local.ws_management }
+output "websocket_stage" { value = var.websocket_stage }
+output "jobs_queue_arn" { value = aws_sqs_queue.jobs.arn }
+output "jobs_queue_url" { value = aws_sqs_queue.jobs.url }
+output "dlq_arn" { value = aws_sqs_queue.dlq.arn }
+output "lambda_name" { value = aws_lambda_function.sorteios.function_name }

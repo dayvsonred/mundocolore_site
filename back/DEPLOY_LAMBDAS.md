@@ -1,5 +1,27 @@
 # Deploy integrado: DynamoDB, Lambdas Go e frontend
 
+## Sorteios: API REST atual e WebSocket próprio
+
+Os módulos `sorteios` e `sorteios_fanout` seguem o padrão de pastas Go/infra,
+bootstrap/ZIP e versões. A tabela/Stream ficam em `back/dynamoDB/sorteios.tf`.
+Ordem: DynamoDB, sorteios (REST/WS/filas), sorteios_fanout (worker/mappings), site.
+Selecionar uma Lambda de sorteio inclui a outra como dependência; mudar o domínio
+principal força rebuild do worker compartilhado. O script passa os outputs WS
+ao Terraform do worker e publica as rotas no gateway REST existente.
+
+O frontend é adiado quando o backend de sorteio ainda tem versão pendente fora
+da seleção. Falhas da tabela/API/worker também impedem publicar o frontend,
+inclusive no modo continue-on-error. Isso evita divulgar as páginas antes de
+seu backend. A primeira publicação foi concluída em 28/12/2026; registro e
+verificações em [PUBLICACAO-SORTEIOS.md](../docs/PUBLICACAO-SORTEIOS.md).
+
+Antes de uma futura publicação, confira as origens reais do site em
+`back/sorteios/infra/variables.tf` (inclua CloudFront, se usado diretamente),
+JWT pelo mecanismo existente, cotas compartilhadas e o Terraform plan.
+Não substituir gateway/tabelas da loja. Detalhes e verificações em
+[sorteios/README.md](sorteios/README.md).
+
+
 ## Abrir com dois cliques no Windows
 
 Na pasta `back`, de dois cliques em **Publicar atualizacoes.bat**. O arquivo
